@@ -3,11 +3,14 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshSurfaceSampler} from 'three/addons/math/MeshSurfaceSampler.js'
 import {rng,clamp} from './sim.js'
 import {proxies} from './proxies.js'
+import {readIndices} from './draw-indices.js'
 import {lit,paint,mesh,box,ring,group,shadow,canvas,print,steel,lite,compact,V} from './stage.js'
 const library={},loader=new GLTFLoader()
-async function loadToy(k){
+const packs=import.meta.glob('./generated/stock*.bin',{query:'?url',import:'default',eager:true})
+async function loadToy(k,pack){
  const dir=compact?'/compact/':'/prizes/'
- const {scene}=await loader.loadAsync(dir+k+'.glb')
+ const [{scene},lists]=await Promise.all([loader.loadAsync(dir+k+'.glb'),pack])
+ const levels=lists[k]
  const parts=[],{center,size}=proxies[k]
  scene.traverse(o=>{
   if(!o.isMesh)return
@@ -18,15 +21,32 @@ async function loadToy(k){
  })
  const body=parts.find(p=>!p.veil)
  if(!body)throw new Error('Missing plush body '+k)
+ if(levels){
+  const geo=body.geo
+  // The sampler and contact heightfield continue to see the original surface.
+  // Render passes share attributes and one GPU index buffer across every copy.
+  body.sampler=new MeshSurfaceSampler(new T.Mesh(geo)).build()
+  const arrays=[geo.index.array,...levels]
+  const index=new Uint16Array(arrays.reduce((n,a)=>n+a.length,0))
+  let start=0
+  body.ranges=arrays.map(a=>{
+   const range={start,count:a.length}
+   index.set(a,start);start+=a.length
+   return range
+  })
+  geo.setIndex(new T.BufferAttribute(index,1))
+  geo.setDrawRange(0,arrays[0].length)
+ }
  library[k]={...body,veil:parts.find(p=>p.veil)}
 }
 export async function loadToys(machine){
  if(machine.box)return
+ const lists=compact?{}:readIndices(packs['./generated/stock'+machine.id+'.bin'])
  // Let all in-flight loads settle before disposing or changing LOD.
  const batchSize=lite||compact?2:machine.pool.length
  for(let i=0;i<machine.pool.length;i+=batchSize){
   await new Promise(requestAnimationFrame)
-  const batch=await Promise.allSettled(machine.pool.slice(i,i+batchSize).map(loadToy))
+  const batch=await Promise.allSettled(machine.pool.slice(i,i+batchSize).map(k=>loadToy(k,lists)))
   const failed=batch.find(r=>r.status==='rejected')
   if(failed)throw failed.reason
  }
@@ -43,8 +63,8 @@ export function releaseToys(){
   delete library[k]
  }
 }
-function fibers(source,n){
- const sample=new MeshSurfaceSampler(new T.Mesh(source)).setRandomGenerator(rng(502)).build()
+function fibers(lib,n){
+ const sample=(lib.sampler??=new MeshSurfaceSampler(new T.Mesh(lib.geo)).build()).setRandomGenerator(rng(502))
  const col=new Float32Array(n*9),color=new T.Color(),pos=new Float32Array(n*9),norm=new Float32Array(n*9),uv=new Float32Array(n*6),len=new Float32Array(n*3)
  const p=new V(),up=new V(),tangent=new V(),dir=new V(),tex=new T.Vector2(),v=new V(),random=rng(174)
  for(let i=0;i<n;i++){
@@ -267,9 +287,32 @@ export class Plush{
    const u=this.u={pressure:{value:0},radius:{value:t.r},jaw:{value:[0,1,2,3,4,5].map(()=>new T.Vector4())},adjacent:{value:Array.from({length:6},()=>new T.Vector4(20,20,20,0))}}
    this.body=mesh(this.doll,lib.geo,fabric(lib.tex,u,false))
    this.body.userData.toy=t
-   if(!lib.low)lib.low=fibers(lib.geo,lite?2100:6400)
+   if(!lib.low)lib.low=fibers(lib,lite?2100:4800)
    this.hair=mesh(this.doll,lib.low,fabric(lib.tex,u,true))
    this.hair.castShadow=false
+   this.hair.layers.set(2) // Full fibers are too small to resolve in the blurred mirror.
+   if(lib.ranges){
+    const use=i=>{
+     const {start,count}=lib.ranges[i]
+     lib.geo.setDrawRange(start,count)
+    }
+    this.body.onBeforeShadow=()=>use(3)
+    this.body.onBeforeRender=(renderer,scene,camera)=>{
+     if(camera.layers.isEnabled(1))return use(3)
+     const p=this.body.matrixWorld.elements,m=camera.matrixWorldInverse.elements
+     const depth=-(p[12]*m[2]+p[13]*m[6]+p[14]*m[10]+m[14])
+     const pixels=Math.max(t.X,t.Y,t.Z)*renderer.domElement.height*camera.projectionMatrix.elements[5]/Math.max(.01,depth)
+     // Hysteresis avoids flickering as the camera follows the claw.
+     this.near=pixels>(this.near?340:390)
+     this.medium=pixels>(this.medium?185:215)
+     use(this.targeted||this.near?0:this.medium?1:2)
+    }
+    this.hair.onBeforeRender=()=>{
+     const geo=this.hair.geometry
+     const count=this.targeted||this.near?geo.attributes.position.count:(this.medium?1200:580)*(lite?3:6)
+     geo.setDrawRange(0,count)
+    }
+   }
    if(lib.veil)this.veil=mesh(this.doll,lib.veil.geo,fabric(lib.veil.tex,u,false,true))
   }
   // The models include sewn hanging loops. Limited editions have a gold ring at the stitch.
@@ -297,7 +340,8 @@ export class Plush{
   }
   u.pressure.value+=(pressure*b.soft-u.pressure.value)*(1-Math.exp(-dt*(targeted?27:10)))
   if(pressure>0)for(let i=0;i<6;i++)u.jaw.value[i].copy(tips[i])
-  if(targeted&&!this.lib.high)this.lib.high=fibers(this.lib.geo,lite?15000:51000)
+  this.targeted=targeted
+  if(targeted&&!this.lib.high)this.lib.high=fibers(this.lib,lite?15000:51000)
   this.hair.geometry=targeted?this.lib.high:this.lib.low
   const ns=u.adjacent.value
   let j=0

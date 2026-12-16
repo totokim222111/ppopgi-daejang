@@ -10,13 +10,14 @@ try{
   userAgent:'Mozilla/5.0 (Linux; Android 14; Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36'
  })
  p.setDefaultTimeout(60000)
- const errors=[],models=new Set()
+ const errors=[],models=new Set(),packs=new Set()
  p.on('pageerror',e=>errors.push(e.message))
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160))})
+ p.on('console',m=>{if(m.type()==='error'||m.text().includes('Using original mesh indices'))errors.push(m.text().slice(0,160))})
  p.on('response',r=>{
   const path=new URL(r.url()).pathname
   if(r.status()>=400)errors.push([r.status(),path])
   if(path.endsWith('.glb')&&!path.startsWith('/cast/'))models.add(path)
+  if(path.endsWith('.bin'))packs.add(path)
  })
  await p.addInitScript(()=>{
   window.starts=[];window.loss=0
@@ -75,6 +76,8 @@ try{
   await tap('#back');await wait('[data-screen=hall] #enter')
  }
  assert.equal(await p.evaluate(()=>loss),0)
+ assert.ok([...packs].some(path=>path.includes('/stock1')))
+ assert.equal([...packs].some(path=>path.includes('/wardrobe')),!(await p.title()).includes('클래식'))
  for(const dir of ['/compact/','/prizes/'])assert.ok(Array.from(models).some(path=>path.startsWith(dir)))
  assert.deepEqual(errors,[])
  console.log('OK',models.size,'models, two settings, three entries, both orientations, zero context losses')

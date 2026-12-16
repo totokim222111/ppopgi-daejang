@@ -131,6 +131,7 @@ export class Cabinet{
  constructor(b){
   const sc=this.scene=new T.Scene()
   this.camera=new T.PerspectiveCamera(40,1,.046,45)
+  this.camera.layers.enable(2)
   this.key=light(sc);this.board=b;this.frame=0
   this.booth=booth(sc,b.m);this.claw=new Claw(sc,b.m.scale,b.m)
   this.items=new Map();this.bedding=new Bedding();this.dents=compact||android?null:new Dents();this.yaw=0;this.pitch=0;this.view=0;this.close=0;this.zoom=0;this.arrive=1;this.debug=false

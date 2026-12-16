@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {readIndices} from './draw-indices.js'
+import wardrobe from './generated/wardrobe.bin?url'
 import {group,shadow} from './stage.js'
 import {android} from './quality.js'
 import {strides} from './strides.js'
@@ -19,9 +21,15 @@ if(android)loader.register(parser=>({
   }
  }
 }))
-async function loadPerson(id){
+async function loadPerson(id,drawLists){
  if(cast.has(id))return
- const {scene,animations}=await loader.loadAsync('/cast/'+id+'.glb')
+ const [{scene,animations,parser},lists]=await Promise.all([loader.loadAsync('/cast/'+id+'.glb'),drawLists])
+ scene.traverse(o=>{
+  if(!o.isMesh)return
+  const ref=parser.associations.get(o)
+  const list=lists[id+'/'+ref?.meshes+'/'+ref?.primitives]
+  if(list)o.geometry.setIndex(new T.BufferAttribute(list[0],1))
+ })
  if(android&&typeof createImageBitmap==='function'){
   const sources=new Set()
   scene.traverse(o=>{if(o.material?.map)sources.add(o.material.map.source)})
@@ -37,8 +45,9 @@ async function loadPerson(id){
  cast.set(id,{scene,animations})
 }
 export async function loadCast(){
- if(android){for(const id of roster)await loadPerson(id)}
- else await Promise.all(roster.map(loadPerson))
+ const lists=readIndices(wardrobe)
+ if(android){for(const id of roster)await loadPerson(id,lists)}
+ else await Promise.all(roster.map(id=>loadPerson(id,lists)))
 }
 
 // Each character has a single hall instance. Motion clips use their own skeleton and rest pose.

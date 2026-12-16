@@ -13,7 +13,7 @@ for(const f of files){
  const payload=fs.readFileSync(path.join(root,f))
  total+=payload.length
  assert.ok(payload.length<24000000,f)
- assert.ok(f==='_headers'||/\.(js|css|txt|wav|mp3|woff2|webp|glb|html)$/.test(f),f)
+ assert.ok(f==='_headers'||/\.(js|css|txt|wav|mp3|woff2|webp|glb|html)$/.test(f)||/^(stock[01345]|wardrobe)-[\w-]+\.bin$/.test(path.basename(f)),f)
  const bytes=payload.toString('latin1')
  for(const forbidden of [/__qaHook/,/([DEF]:[\\/](Dev_E|CodexData|testgame))/,/C:[\\/]Users/,/127\.0\.0\.1:8188/,/cloudflare_dpapi/i,/Bearer [A-Za-z0-9_\-.]{12,}/,/sk-[A-Za-z0-9_\-]{25,}/,/tripo_assets|prompt_id|idempotency_key/,/PRIVATE KEY-----/]){
    assert.ok(!forbidden.test(bytes),f+' unexpected marker '+forbidden)
@@ -28,6 +28,8 @@ for(const f of files){
 }
 assert.equal(files.filter(f=>f.endsWith('.glb')).length,models)
 assert.equal(Object.keys(records).length,69)
+assert.equal(files.filter(f=>f.endsWith('.bin')).length,classic?5:6)
+assert.equal(files.some(f=>path.basename(f).startsWith('wardrobe-')),!classic)
 const entriesByPath=new Set(files.map(f=>f.split(path.sep).join('/')))
 for(const k of Object.keys(records)){
  if(classic&&k.startsWith('cast/')){assert.ok(!entriesByPath.has(k));continue}

@@ -179,7 +179,7 @@ export function mirror(scene,x,y,z,w,h,o={}){
   if(frame++%(lite?3:2))return
   const tall=lite?320:600,wide=Math.round(Math.max(200,Math.min(1100,tall*camera.aspect)))
   if(target.width!==wide||target.height!==tall){target.setSize(wide,tall);material.uniforms.texel.value.set(1/wide,1/tall)}
-  eye.copy(camera);eye.layers.enable(1)
+  eye.copy(camera);eye.layers.set(0);eye.layers.enable(1)
   eye.position.z=2*z-camera.position.z
   camera.getWorldDirection(dir);dir.z*=-1
   eye.lookAt(dir.add(eye.position));eye.updateMatrixWorld()

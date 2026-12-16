@@ -18,15 +18,17 @@ export function mesh(g,geo,material,...p){
 const cache=new Map()
 function geo(name,f){name=(compact?1:0)+name;if(!cache.has(name))cache.set(name,f());return cache.get(name)}
 export function box(g,m,x,y,z,w,h,d,r=0){
- const shape=geo('B'+[w,h,d,r],()=>r?new RoundedBoxGeometry(w,h,d,compact?1:2,r):new T.BoxGeometry(w,h,d))
+ const shape=geo('B'+[w,h,d,r],()=>r?new RoundedBoxGeometry(w,h,d,compact||r<.038?1:2,r):new T.BoxGeometry(w,h,d))
  return mesh(g,shape,m,x,y,z)
 }
 export function ball(g,m,x,y,z,w,h,d){
- let o=mesh(g,geo('S',()=>new T.SphereGeometry(1,compact?16:24,compact?10:16)),m,x,y,z)
+ const small=compact||Math.max(w,h,d)<.13
+ let o=mesh(g,geo('S'+small,()=>new T.SphereGeometry(1,small?16:24,small?10:16)),m,x,y,z)
  o.scale.set(w,h,d);return o
 }
 export function cyl(g,m,x,y,z,r,h,r2=r){
- return mesh(g,geo('C'+[r,h,r2],()=>new T.CylinderGeometry(r,r2,h,compact?20:40)),m,x,y,z)
+ const size=Math.max(r,r2),sides=size<.024?10:size<.06?14:compact?20:size<.14?24:32
+ return mesh(g,geo('C'+[r,h,r2],()=>new T.CylinderGeometry(r,r2,h,sides)),m,x,y,z)
 }
 export function rod(g,m,a,b,r){
  const from=new V(...a),to=new V(...b),delta=to.clone().sub(from),mid=from.lerp(to,.5)
@@ -39,7 +41,7 @@ export function wire(g,m,points,r,n=30){
  return mesh(g,new T.TubeGeometry(path,n,r,8,false),m)
 }
 export function ring(g,m,x,y,z,r,s){
- return mesh(g,geo('R'+[r,s],()=>new T.TorusGeometry(r,s,compact?6:10,compact?24:48)),m,x,y,z)
+ return mesh(g,geo('R'+[r,s],()=>new T.TorusGeometry(r,s,s<.01?5:6,compact||s>.02?24:36)),m,x,y,z)
 }
 export function panel(g,m,x,y,z,w,h){
  const p=mesh(g,geo('p',()=>new T.PlaneGeometry(1,1)),m,x,y,z);p.scale.set(w,h,1);p.castShadow=false;return p
