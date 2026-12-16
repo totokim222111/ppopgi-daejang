@@ -26,10 +26,11 @@ const chrome=paint(0xe7e8f0,.154,.98,{side:T.DoubleSide}),rubber=paint(0x18131b,
 // hairline scratches along the strip, dull patches where plush and hands have rubbed the polish away, grease that
 // has crept out of the pins and gone dark, and grey dust in the rubber. `worn` is the machine's condition (0 to 1).
 const brushed=paint(0xc5c6cc,.243,.955),worn={value:.5}
-if(!compact)for(const m of [brushed,chrome,rubber]){
+for(const m of [brushed,chrome,rubber]){
  const soft=m===rubber
- m.customProgramCacheKey=()=>'milled3'+(soft?'-rubber':'')
+ m.customProgramCacheKey=()=>compact?'plain-claw':'milled3'+(soft?'-rubber':'')
  m.onBeforeCompile=shader=>{
+  if(compact)return
   shader.uniforms.worn=worn
   shader.vertexShader='varying vec3 machining;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n machining=position;')
   shader.fragmentShader=`varying vec3 machining;uniform float worn;

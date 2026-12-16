@@ -16,6 +16,7 @@ try{
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160))})
  p.on('pageerror',e=>errors.push(e.message))
  p.on('crash',()=>errors.push('crash'))
+ await p.addInitScript(()=>localStorage.setItem('ppopgi-quality','low'))
  await p.goto('http://127.0.0.1:5193/',{waitUntil:'networkidle'})
  await p.evaluate(()=>{window.loss=0;document.querySelector('#game').addEventListener('webglcontextlost',()=>loss++);window.longest=0;new PerformanceObserver(l=>{for(const e of l.getEntries())longest=Math.max(longest,e.duration)}).observe({type:'longtask'})})
  for (const id of [-1,0,1,2,3,4,5,0,3,-1]){

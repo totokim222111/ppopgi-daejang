@@ -2,10 +2,8 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {catalog} from './catalog.js'
 import {rng} from './sim.js'
-// Chrome's desktop-site mode on Android tablets can report Linux and a fine pointer.
-export const compact=typeof navigator!=='undefined'&&(
- /Android/i.test(navigator.userAgent)||navigator.userAgentData?.platform==='Android'||
- (navigator.maxTouchPoints>0&&/Linux/i.test(navigator.platform)))
+import {compact,android} from './quality.js'
+export {compact}
 export const {PI}=Math, tau=PI*2,V=T.Vector3
 export const paint=(color,roughness=.47,metalness=0,props={})=>new T.MeshStandardMaterial({color,roughness,metalness,...props})
 export const lit=(color,p=1,props={})=>new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(p),...props})
@@ -18,7 +16,7 @@ export function mesh(g,geo,material,...p){
  return m
 }
 const cache=new Map()
-function geo(name,f){if(!cache.has(name))cache.set(name,f());return cache.get(name)}
+function geo(name,f){name=(compact?1:0)+name;if(!cache.has(name))cache.set(name,f());return cache.get(name)}
 export function box(g,m,x,y,z,w,h,d,r=0){
  const shape=geo('B'+[w,h,d,r],()=>r?new RoundedBoxGeometry(w,h,d,compact?1:2,r):new T.BoxGeometry(w,h,d))
  return mesh(g,shape,m,x,y,z)
@@ -92,27 +90,25 @@ export function environment(renderer){
   let m=lit(0xffffff,.72,{map:tex,side:T.DoubleSide})
   for(let z of [-4.4,4.4])panel(room,m,0,0,z,14,8)
  }
- const e=pm.fromScene(room,.015,.1,15,{size:compact?64:256}).texture
+ const e=pm.fromScene(room,.015,.1,15,{size:lite?128:256}).texture
  pm.dispose()
  room.traverse(o=>{o.material?.map?.dispose();o.material?.dispose()})
  return e
 }
 export const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
-export const lite=compact||typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches || globalThis.navigator?.hardwareConcurrency<5
+export const lite=android||typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches || globalThis.navigator?.hardwareConcurrency<5
 export const rando=rng(619)
 export class Screen{
  constructor(el){
   const r=this.r=new T.WebGLRenderer({canvas:el,alpha:false,antialias:false,powerPreference:'high-performance'})
   r.toneMapping=T.NoToneMapping;r.outputColorSpace=T.LinearSRGBColorSpace
-  r.shadowMap.enabled=!compact;r.shadowMap.type=T.PCFSoftShadowMap
-  const floating=r.extensions.has('EXT_color_buffer_float')||r.extensions.has('EXT_color_buffer_half_float')
-  this.env=floating?environment(r):null
-  const hdr=floating&&!compact
-  this.target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:hdr&&(!lite||devicePixelRatio<1.3&&innerWidth*innerHeight<520000)?Math.min(4,r.capabilities.maxSamples):0})
+  r.shadowMap.type=T.PCFSoftShadowMap
+  this.floating=r.extensions.has('EXT_color_buffer_float')||r.extensions.has('EXT_color_buffer_half_float')
+  this.env=this.floating?environment(r):null
   this.ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   this.pass=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
    depthWrite:false,depthTest:false,
-   uniforms:{t:{value:this.target.texture},exp:{value:1.02}},
+   uniforms:{t:{value:null},exp:{value:1.02}},
    vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:`
    varying vec2 st;
@@ -130,10 +126,20 @@ export class Screen{
     gl_FragColor=vec4(c+(hash-.5)*.003,1.);
    }`
   }))
+  this.configure()
+ }
+ configure(){
+  const r=this.r,hdr=this.floating&&!compact
+  r.shadowMap.enabled=!compact
+  this.target?.dispose()
+  const aa=!lite||devicePixelRatio<1.3&&innerWidth*innerHeight<520000
+  this.target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,
+   samples:hdr&&aa?Math.min(4,r.capabilities.maxSamples):0})
+  this.pass.material.uniforms.t.value=this.target.texture
   this.scale=1;this.resize()
  }
  resize(){
-  this.r.setPixelRatio(Math.min(devicePixelRatio,compact?1.35:lite?1.55:2,Math.sqrt((compact?600000:lite?850000:3150000)/(innerWidth*innerHeight)))*this.scale)
+  this.r.setPixelRatio(Math.min(devicePixelRatio,compact?1.5:2,Math.sqrt((compact?600000:lite?1650000:3150000)/(innerWidth*innerHeight)))*this.scale)
   this.r.setSize(innerWidth,innerHeight,false)
   const size=this.r.getDrawingBufferSize(new T.Vector2());this.target.setSize(size.x,size.y)
  }

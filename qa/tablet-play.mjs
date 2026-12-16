@@ -34,15 +34,29 @@ try{
  await p.goto(process.argv[2]||'http://127.0.0.1:5193/',{waitUntil:'networkidle'})
  const tap=s=>p.locator(s).tap()
  const wait=s=>p.waitForSelector(s,{state:'visible'})
+ const preset=()=>p.locator('#quality span').textContent()
+ const change=async expected=>{
+  await tap('#quality')
+  await p.waitForSelector('#loading',{state:'hidden'})
+  assert.equal(await preset(),expected)
+ }
+ assert.equal(await preset(),'고화질')
  await tap('#start')
  await wait('[data-screen=hall] #enter')
+ await p.waitForSelector('#loading',{state:'hidden'})
  await p.waitForFunction(()=>window.music?.currentTime>.3)
  for(let i=0;i<3;i++){
   const t=Date.now()
   await tap('#enter');await wait('[data-screen=machine] #drop')
   console.log('Tap to cabinet (including walk), ms',Date.now()-t)
   if(i===0){
+   assert.equal(await preset(),'고화질')
+   const state=()=>p.evaluate(()=>JSON.parse(localStorage['ppopgi-save-v1']))
+   const original=await state()
+   await change('저화질')
+   assert.deepEqual(await state(),original)
    await tap('#drop');await wait('#timer')
+   assert.ok(await p.locator('#quality').isDisabled())
    const at=await p.evaluate(()=>music.currentTime)
    await p.waitForTimeout(900)
    assert.ok(await p.evaluate(()=>music.paused&&starts.includes(3360)))
@@ -55,11 +69,13 @@ try{
   }else{
    await p.setViewportSize(i===1?{width:900,height:1440}:{width:1440,height:900})
    await tap('#angle');await tap('#zoom')
+   if(i===1)await change('고화질')
+   for(const control of ['#angle','#zoom'])assert.equal(await p.locator(control).getAttribute('aria-pressed'),'true')
   }
   await tap('#back');await wait('[data-screen=hall] #enter')
  }
  assert.equal(await p.evaluate(()=>loss),0)
- assert.ok(models.size&&Array.from(models).every(path=>path.startsWith('/compact/')))
+ for(const dir of ['/compact/','/prizes/'])assert.ok(Array.from(models).some(path=>path.startsWith(dir)))
  assert.deepEqual(errors,[])
- console.log('OK',models.size,'compact prizes, three entries, both orientations, zero context losses')
+ console.log('OK',models.size,'models, two settings, three entries, both orientations, zero context losses')
 }finally{await browser.close()}

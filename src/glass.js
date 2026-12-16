@@ -142,7 +142,7 @@ export function pane(scene,x,y,z,w,h,turn=0,o={}){
 // sheet is never flat, its silver gives back about half the light, and dust and scratches lie over it.
 export function mirror(scene,x,y,z,w,h,o={}){
  const {map,scratch}=o.maps||grime(o.seed||19,w,h,512)
- const target=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType})
+ const target=new T.WebGLRenderTarget(4,4,{type:lite?T.UnsignedByteType:T.HalfFloatType})
  const eye=new T.PerspectiveCamera(),vp=new T.Matrix4(),dir=new T.Vector3()
  const material=new T.ShaderMaterial({
   uniforms:{view:{value:target.texture},vp:{value:vp},texel:{value:new T.Vector2()},grime:{value:map},scratch:{value:scratch},glow:{value:new T.Color(o.glow||'#ffffff')},dirt:{value:o.dirt??1}},

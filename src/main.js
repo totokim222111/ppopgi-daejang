@@ -4,7 +4,8 @@ import {collect,portrait,upgradeSave} from './catalog.js'
 import {icon} from './icons.js'
 import {Board,machines,newGame,money,net,step,clamp} from './sim.js'
 import {audio,toggle,on,tone,servo,jingle,clack,glass,coin,cabinetSound} from './sound.js'
-import {Screen,artwork,compact} from './stage.js'
+import {Screen,artwork} from './stage.js'
+import {android,compact,recovered,setQuality,checkHighQuality} from './quality.js'
 import {loadCast} from './cast.js'
 import {Hall} from './hall.js'
 import {loadToys,releaseToys} from './toys.js'
@@ -12,7 +13,7 @@ import {Cabinet} from './machine.js'
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const title=$('#title'),start=$('#start'),game=$('#game'),hud=$('#hud'),bag=$('#bag'),last=$('#last'),dialog=$('#modal'),sheet=$('.sheet'),loading=$('#loading'),drop=$('#drop'),enter=$('#enter'),stick=$('#stick')
-const album=$('#album'),refill=$('#refill')
+const album=$('#album'),refill=$('#refill'),quality=$('#quality')
 let collection={},credit=0
 const SAVE='ppopgi-save-v1'
 let budget=budgets[0],save,legacy=0,canSave=true
@@ -172,9 +173,15 @@ function end(){
   startGame()
  }
 }
+function qualityLabel(){
+ quality.querySelector('span').textContent=compact?'저화질':'고화질'
+ quality.setAttribute('aria-pressed',String(!compact))
+ quality.title=compact?'고화질로 바꾸기':'저화질로 바꾸기'
+}
+qualityLabel()
 function controls(){
  const idle=ready(),aiming=dropAt!==null,empty=idle&&!board.toys.length
- refill.disabled=$('#back').disabled=bag.disabled=album.disabled=$('#help').disabled=!idle
+ quality.disabled=refill.disabled=$('#back').disabled=bag.disabled=album.disabled=$('#help').disabled=!idle
  stick.setAttribute('aria-disabled',!aiming)
  timer.hidden=!aiming
  drop.disabled=!idle&&!aiming
@@ -286,11 +293,17 @@ async function startGame(){
   hall.preview(g.seed,g.boards)
   playing=true;title.hidden=true;hud.hidden=false
   goHall()
-  if(!compact)loadToys(near).catch(()=>{})
-  account();saveNow();busy()
+  account();saveNow()
+  if(android&&!compact&&!screen.started){
+   await refreshView()
+   screen.started=true
+   if(restarting)return
+  }
+  busy()
   if(!canSave)toast('이 브라우저에서는 자동 저장이 지원되지 않아요.',3)
+  else if(showRecovery){toast('이전 실행이 중단돼 저화질로 시작했어요',3);showRecovery=false}
   else if(credit){toast('이전 인형 판매금 '+money(credit)+'이 입금됐어요',4);credit=0}
-  else if(!g.plays)toast('기계를 눌러 입장하세요',2.45)
+  else if(!g.plays&&!toastTime)toast('기계를 눌러 입장하세요',2.45)
   if(g.cash<500){if(g.bag.length)inventory();else end()}
  }catch(err){error(err)}
 }
@@ -298,8 +311,8 @@ start.onclick=startGame
 function goHall(){
  cabinetSound(null)
  clearInput()
- if(cab)cab.dispose()
- releaseToys()
+ disposeCabinet()
+ quality.disabled=false
  if(board)hall.stock(board.m.id,board.toys.filter(t=>!t.out))
  board=null;cab=null;near=null;hall.path=null;dropAt=null
  stick.removeAttribute('aria-disabled')
@@ -317,22 +330,102 @@ function nearest(){
   enter.ariaLabel=near.name+' 입장'
  }
 }
+let showRecovery=recovered,restarting=false
+function disposeCabinet(){
+ cab?.dispose()
+ cab=null
+ releaseToys()
+}
+function changeQuality(low){
+ setQuality(low)
+ qualityLabel()
+ if(screen){
+  screen.configure()
+  hall.qualityChanged()
+  slow=fast=lastFrame=0
+ }
+}
+// A lost WebGL context cannot be used to build the lighter scene. Restart
+// once in low quality, with the same saved game and idle cabinet.
+function lostContext(){
+ if(compact||restarting)return
+ restarting=true
+ setQuality(true)
+ saveNow()
+ try{
+  if(playing&&canSave&&(!board||ready()))sessionStorage.setItem('ppopgi-return',String(board?.m.id??-1))
+ }catch{}
+ location.reload()
+}
+game.addEventListener('webglcontextlost',lostContext)
+async function present(camera){
+ const load=()=>board?loadToys(board.m):Promise.resolve()
+ const build=()=>{
+  if(!board)return
+  cab=new Cabinet(board)
+  if(camera)Object.assign(cab,camera)
+  cab.tick(.016)
+ }
+ if(compact){
+  await load()
+  await new Promise(requestAnimationFrame)
+  build()
+  await screen.prepare(cab||hall)
+ }else{
+  await checkHighQuality(screen.r.getContext(),load,async()=>{
+   build()
+   await new Promise(requestAnimationFrame)
+   await screen.prepare(cab||hall)
+  },()=>screen.render(cab||hall))
+ }
+}
+async function refreshView(){
+ const camera=cab&&{yaw:cab.yaw,pitch:cab.pitch,view:cab.view,zoom:cab.zoom,arrive:cab.arrive}
+ if(cab)disposeCabinet()
+ try{
+  await present(camera)
+  toast('')
+ }catch(err){
+  if(restarting)return
+  if(compact)throw err
+  if(screen.r.getContext().isContextLost())return lostContext()
+  console.warn('High quality unavailable',err)
+  disposeCabinet()
+  changeQuality(true)
+  busy('저화질로 전환 중')
+  await present(camera)
+  toast('고화질을 불러오지 못해 저화질로 전환했어요',3)
+ }
+}
+quality.onclick=async()=>{
+ if(!loading.hidden||dialog.open||(board&&!ready()))return
+ showRecovery=false
+ tone()
+ if(!playing){changeQuality(!compact);return}
+ saveNow()
+ busy('화질 전환 중')
+ try{
+  changeQuality(!compact)
+  await refreshView()
+  busy()
+ }catch(err){goHall();error(err)}
+}
 async function enterCab(m){
  if(board||!playing||!loading.hidden||dialog.open)return
  if(m==='shop'){inventory();return}
  busy('인형 채우는 중')
  try{
-  await loadToys(m);hall.path=null
+  hall.path=null
   board=hall.takePreview(m.id)??new Board(m,g.seed,g.boards[m.id],event)
   board.emit=event
-  if(compact)await new Promise(requestAnimationFrame)
-  cab=new Cabinet(board);cab.tick(.016)
-  if(compact)await screen.prepare(cab)
+  saveNow()
+  await refreshView()
+  if(restarting)return
   document.body.dataset.screen='machine'
   $('#angle').setAttribute('aria-pressed',false);$('#zoom').setAttribute('aria-pressed',false)
   $('#angle').ariaLabel='위에서 보기';$('#zoom').ariaLabel='확대'
   $('#back').ariaLabel='뽑기방으로'
-  controls();saveNow();toast('');busy()
+  controls();busy()
  }catch(err){goHall();error(err)}
 }
 enter.onclick=()=>{if(near){hall.path={...hall.list[near.id].dest,m:near};tone()}}
@@ -424,6 +517,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',saveNow)
 function axis(a,b){return Number(keys.has(a)||keys.has(b))}
 function tick(dt){
+ if(!loading.hidden)return
  gameTime+=dt
  if(toastTime>0&&(toastTime-=dt)<=0)toast('')
  let x=stickX+axis('KeyD','ArrowRight')-axis('KeyA','ArrowLeft')
@@ -464,6 +558,16 @@ function frame(t){
 }
 picker()
 requestAnimationFrame(frame)
+try{
+ const id=sessionStorage.getItem('ppopgi-return')
+ sessionStorage.removeItem('ppopgi-return')
+ if(id!==null&&compact&&save){
+  startGame().then(async()=>{
+   if(machines[id])await enterCab(machines[id])
+   toast('화면 연결이 끊겨 저화질로 다시 열었어요',3)
+  })
+ }
+}catch{}
 if(import.meta.env.DEV){
  window.__qaHook={
   freeze(v){freeze=v},step(sec){for(let i=0;i<Math.round(120*sec);i++)if(!dialog.open)tick(step);this.render()},

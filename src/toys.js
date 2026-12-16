@@ -5,43 +5,43 @@ import {rng,clamp} from './sim.js'
 import {proxies} from './proxies.js'
 import {lit,paint,mesh,box,ring,group,shadow,canvas,print,steel,lite,compact,V} from './stage.js'
 const library={},loader=new GLTFLoader()
-const pending=new Map()
-function loadToy(k){
-  const dir=compact?'/compact/':'/prizes/'
-  if(!pending.has(k))pending.set(k,loader.loadAsync(dir+k+'.glb').then(({scene})=>{
-   const parts=[],{center,size}=proxies[k]
-   scene.traverse(o=>{
-    if(!o.isMesh)return
-    const geo=o.geometry
-    geo.translate(-center[0],-center[1],-center[2])
-    geo.scale(2/size[0],2/size[1],2/size[2])
-    parts.push({geo,tex:o.material.normalMap,veil:o.material.transparent})
-   })
-   const body=parts.find(p=>!p.veil)
-   if(!body)throw new Error('Missing plush body '+k)
-   library[k]={...body,veil:parts.find(p=>p.veil)}
-  }).catch(err=>{pending.delete(k);throw err}))
-  return pending.get(k)
+async function loadToy(k){
+ const dir=compact?'/compact/':'/prizes/'
+ const {scene}=await loader.loadAsync(dir+k+'.glb')
+ const parts=[],{center,size}=proxies[k]
+ scene.traverse(o=>{
+  if(!o.isMesh)return
+  const geo=o.geometry
+  geo.translate(-center[0],-center[1],-center[2])
+  geo.scale(2/size[0],2/size[1],2/size[2])
+  parts.push({geo,tex:o.material.normalMap,veil:o.material.transparent})
+ })
+ const body=parts.find(p=>!p.veil)
+ if(!body)throw new Error('Missing plush body '+k)
+ library[k]={...body,veil:parts.find(p=>p.veil)}
 }
 export async function loadToys(machine){
  if(machine.box)return
- if(!compact)return Promise.all(machine.pool.map(loadToy))
- // Limit simultaneous GLB parsing and let the loading overlay paint between batches.
- for(let i=0;i<machine.pool.length;i+=2){
+ // Let all in-flight loads settle before disposing or changing LOD.
+ const batchSize=lite||compact?2:machine.pool.length
+ for(let i=0;i<machine.pool.length;i+=batchSize){
   await new Promise(requestAnimationFrame)
-  const batch=await Promise.allSettled(machine.pool.slice(i,i+2).map(loadToy))
+  const batch=await Promise.allSettled(machine.pool.slice(i,i+batchSize).map(loadToy))
   const failed=batch.find(r=>r.status==='rejected')
   if(failed)throw failed.reason
  }
 }
 export function releaseToys(){
- if(!compact)return
  for(const [k,lib] of Object.entries(library)){
-  lib.geo.dispose()
-  lib.veil?.geo.dispose()
+  for(const part of [lib,lib.veil])if(part){
+   part.geo.dispose()
+   part.tex?.dispose()
+   part.tex?.image?.close?.()
+  }
+  lib.low?.dispose()
+  lib.high?.dispose()
   delete library[k]
  }
- pending.clear()
 }
 function fibers(source,n){
  const sample=new MeshSurfaceSampler(new T.Mesh(source)).setRandomGenerator(rng(502)).build()
@@ -158,6 +158,22 @@ function fabric(tex,U,pile,veil=false){
  }
  return mat
 }
+// Soft nap without the full fur geometry, normal map or collision shader.
+function lightFabric(){
+ const material=new T.MeshLambertMaterial({vertexColors:true})
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n cloth=position;')
+  shader.fragmentShader='varying vec3 cloth;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 p=fract(floor(cloth*vec3(220.,132.,220.))*.1031);
+   p+=dot(p,p.yzx+33.33);
+   float nap=fract((p.x+p.y)*p.z)-.5;
+   float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+   outgoingLight=outgoingLight*(1.07+.13*nap)+(.026+.24*diffuseColor.rgb)*edge*edge*edge;
+   #include <opaque_fragment>
+  `)
+ }
+ return material
+}
 const colors=['#fa7a91','#35cab7','#b695f0','#f89c34']
 function mystery(g,i){
  const map=canvas(256,256,(c,w,h)=>{
@@ -244,7 +260,7 @@ export class Plush{
   let lib=this.lib=library[t.k]
   if(compact){
    // Baked vertex colors keep the stitched faces without a second draw for pile.
-   this.body=mesh(this.doll,lib.geo,new T.MeshLambertMaterial({vertexColors:true}))
+   this.body=mesh(this.doll,lib.geo,lightFabric())
    this.body.userData.toy=t
    if(lib.veil)this.veil=mesh(this.doll,lib.veil.geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false}))
   }else{

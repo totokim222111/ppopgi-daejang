@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {android} from './quality.js'
 import {machines,clamp,rng,lerp,smooth,Board,W,REST} from './sim.js'
 import {PI,tau,group,paint,lit,place,box,ball,rod,cyl,ring,wire,panel,halo,light,shadow,canvas,print,images,milky,steel,black,V,pointFrom,reduced,lite,compact} from './stage.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -187,10 +188,11 @@ export class Hall{
   const floor=panel(g,paint('#d6e7ff',.25,.22,{map:tiles}),0,0,.22,15,15);floor.rotation.x=-PI/2
   this.floor=floor
   this.mirror=new T.PerspectiveCamera();this.projection=new T.Matrix4()
-  this.target=compact?null:new T.WebGLRenderTarget(lite?512:768,lite?320:480,{type:T.UnsignedByteType})
+  this.target=new T.WebGLRenderTarget(lite?512:768,lite?320:480,{type:T.UnsignedByteType})
   this.forward=new V()
-  this.floor.material.customProgramCacheKey=()=>'polished-tile'
-  if(!compact)this.floor.material.onBeforeCompile=shader=>{
+  this.floor.material.customProgramCacheKey=()=>compact?'plain-tile':'polished-tile'
+  this.floor.material.onBeforeCompile=shader=>{
+   if(compact)return
    shader.uniforms.mirrorTex={value:this.target.texture}
    shader.uniforms.floorVP={value:this.projection}
    shader.vertexShader='uniform mat4 floorVP; varying vec4 vMirror;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vMirror=floorVP*modelMatrix*vec4(transformed,1.);')
@@ -278,7 +280,7 @@ export class Hall{
    return guest
   })
   this.walk=rng(977)
-  const tile=compact?128:256
+  const tile=android?128:256
   this.art=canvas(COLS*tile,COLS*tile,c=>{
    c.scale(tile/256,tile/256)
    KINDS.forEach((k,i)=>c.drawImage(images[k],i%COLS*256+6,Math.floor(i/COLS)*256+6,244,244))
@@ -341,6 +343,16 @@ export class Hall{
   pos.x=clamp(pos.x,-wide,wide);pos.z=clamp(pos.z,-1.5,3.3)
   for(let n=0;n<2;n++)for(const o of this.blocks)clearOf(pos,r,o)
  }
+ qualityChanged(){
+  this.key.castShadow=!compact
+  if(compact){
+   this.target.dispose()
+   this.key.shadow.dispose()
+   this.key.shadow.map=null
+  }
+  this.floor.material.needsUpdate=true
+  this.reflected=null;this.frame=0
+ }
  reflect(renderer){
   const m=this.mirror,c=this.camera
   // People keep moving, so the floor is refreshed every other frame even when the lens is still.
@@ -383,7 +395,7 @@ export class Hall{
   if(this.pending.length){
    const id=this.pending.shift(),board=new Board(machines[id],this.seed,this.saved[id])
    this.stock(id,board.toys.filter(t=>!t.out))
-   if(compact)this.previewBoards.set(id,board)
+   if(android||compact)this.previewBoards.set(id,board)
   }
   if(dx||dz){this.path=null;this.slow=0}
   if(this.path){

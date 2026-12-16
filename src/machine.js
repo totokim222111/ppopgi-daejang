@@ -2,6 +2,7 @@ import * as T from 'three'
 import {group,box,rod,cyl,mesh,paint,steel as clean,lit,milky as cream,black as pitch,panel,halo,light,canvas,print,images,PI,reduced,lite,compact,spots} from './stage.js'
 import {clamp,REST,W,D,goal,gateX,gateZ,smooth,lerp,rng,pads,hull,fingerPoint,headPoint} from './sim.js'
 import {Plush,Bedding} from './toys.js'
+import {android} from './quality.js'
 import {Dents} from './dents.js'
 import {Claw} from './claw.js'
 import {pane,grime,mirror,aged} from './glass.js'
@@ -132,7 +133,7 @@ export class Cabinet{
   this.camera=new T.PerspectiveCamera(40,1,.046,45)
   this.key=light(sc);this.board=b;this.frame=0
   this.booth=booth(sc,b.m);this.claw=new Claw(sc,b.m.scale,b.m)
-  this.items=new Map();this.bedding=new Bedding();this.dents=compact?null:new Dents();this.yaw=0;this.pitch=0;this.view=0;this.close=0;this.zoom=0;this.arrive=1;this.debug=false
+  this.items=new Map();this.bedding=new Bedding();this.dents=compact||android?null:new Dents();this.yaw=0;this.pitch=0;this.view=0;this.close=0;this.zoom=0;this.arrive=1;this.debug=false
  }
  restock(){
   const next=this.board.restock()

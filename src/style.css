@@ -160,8 +160,8 @@ dialog .primary{width:100%;height:56px;font-size:23px;margin-top:19px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-#records,#album{display:flex;align-items:center;justify-content:center;aspect-ratio:auto;width:auto;height:clamp(48px,4vw,64px);border-radius:40px;gap:8px;padding:0 .63em}
-#records span,#album span{font-size:.79em}
+#records,#album,#quality{display:flex;align-items:center;justify-content:center;aspect-ratio:auto;width:auto;height:clamp(48px,4vw,64px);border-radius:40px;gap:8px;padding:0 .63em}
+#records span,#album span,#quality span{font-size:.79em}
 dialog.album[open]{width:min(94vw,780px);max-height:min(92dvh,820px);overflow:hidden;display:flex;flex-direction:column;padding-bottom:14px}
 .album h2{flex:none;margin-bottom:14px}
 .album .sheet{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:2px 6px 10px}
@@ -213,7 +213,7 @@ body:not([data-screen=title]) #records{display:none}
  .album h2{font-size:26px;margin-bottom:15px}
  .album .exit{top:8px;right:9px}
 }
-@media(max-width:560px),(max-height:570px){#records,#album{height:44px}}
+@media(max-width:560px),(max-height:570px){#records,#album,#quality{height:44px}}
 @media(max-width:510px){
  body:not([data-screen=title]) #album{width:44px;padding:0}
  body:not([data-screen=title]) #album span{display:none}
@@ -233,4 +233,20 @@ body:not([data-screen=title]) #records{display:none}
 @media(max-width:620px) and (orientation:landscape){
  #records,#album{width:44px;padding:0}
  #records span,#album span{display:none}
+}
+#quality:disabled{opacity:.64}
+@media(max-width:620px){
+ #quality{padding:0 12px}
+ #quality i{display:none}
+ body:not([data-screen=title]) #album{width:44px;padding:0}
+ body:not([data-screen=title]) #album span{display:none}
+}
+@media(max-width:490px){
+ body:not([data-screen=title]) #quality{position:absolute;right:0;top:52px}
+ body[data-screen=machine] .angles{top:calc(var(--top) + 104px)}
+ #records,#album{width:44px;padding:0}
+ #records span,#album span{display:none}
+}
+@media(max-width:370px){
+ body:not([data-screen=title]) #quality{right:48px}
 }

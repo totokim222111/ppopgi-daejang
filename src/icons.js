@@ -1,4 +1,5 @@
 const paths={
+ quality:'<path d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="m3 16 5-5 3.5 3.5L16 10l5 5"/><circle cx="15.5" cy="8" r="1.25" fill="currentColor" stroke="none"/>',
  refill:'<path d="M3 10a9 9 0 0 1 15.6-4.2L21 8m0-5v5h-5M21 14a9 9 0 0 1-15.6 4.2L3 16m0 5v-5h5"/>',
  trophy:'<path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5M12 14v4m-5 3h10l-2-3H9z"/>',
  album:'<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/><path d="M6 9l2 .5M6 13l2 .5m8-4 2-.5m-2 4.5 2-.5" stroke-width="1.8"/>',

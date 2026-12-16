@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-import {group,shadow,compact} from './stage.js'
+import {group,shadow} from './stage.js'
+import {android} from './quality.js'
 import {strides} from './strides.js'
 import {clamp} from './sim.js'
 
@@ -9,7 +10,7 @@ export const roster=['gemhwang','chatjip','claude']
 const cast=new Map(),loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 // The hall remains resident behind a cabinet. Discard secondary surface maps
 // before decoding on Android, then downsample the color maps before GPU upload.
-if(compact)loader.register(parser=>({
+if(android)loader.register(parser=>({
  name:'mobile-hall',
  beforeRoot(){
   for(const m of parser.json.materials){
@@ -21,7 +22,7 @@ if(compact)loader.register(parser=>({
 async function loadPerson(id){
  if(cast.has(id))return
  const {scene,animations}=await loader.loadAsync('/cast/'+id+'.glb')
- if(compact&&typeof createImageBitmap==='function'){
+ if(android&&typeof createImageBitmap==='function'){
   const sources=new Set()
   scene.traverse(o=>{if(o.material?.map)sources.add(o.material.map.source)})
   for(const source of sources){
@@ -36,7 +37,7 @@ async function loadPerson(id){
  cast.set(id,{scene,animations})
 }
 export async function loadCast(){
- if(compact){for(const id of roster)await loadPerson(id)}
+ if(android){for(const id of roster)await loadPerson(id)}
  else await Promise.all(roster.map(loadPerson))
 }
 
