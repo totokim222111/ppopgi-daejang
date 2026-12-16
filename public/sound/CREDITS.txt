@@ -1,9 +1,10 @@
 뽑기대장 · 사용 음원
-CC0 1.0   https://creativecommons.org/publicdomain/zero/1.0/
 
-park.mp3 — MintoDog, Amusement park Stage (loop, loudness normalization)
-https://opengameart.org/content/amusement-park-stage
+window-yue2.mp3 — 오후의 유리창
+오리지널 연주곡 · ACID310 악보와 로컬 YuE2-3B 리메이크
+편집 가능한 악보는 music/window.json, 렌더 설정은 music/render.json을 참조하세요.
 
+효과음 · CC0 1.0   https://creativecommons.org/publicdomain/zero/1.0/
 BigSoundBank — CC0 field recordings, cropped and normalized
 glass1.wav, glass2.wav, glass3.wav — Knock on a Glass Door #1
 https://bigsoundbank.com/knock-on-a-glass-door-1-s0319.html

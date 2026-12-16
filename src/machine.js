@@ -132,6 +132,15 @@ export class Cabinet{
   this.booth=booth(sc,b.m);this.claw=new Claw(sc,b.m.scale,b.m)
   this.items=new Map();this.bedding=new Bedding();this.dents=new Dents();this.yaw=0;this.pitch=0;this.view=0;this.close=0;this.zoom=0;this.arrive=1;this.debug=false
  }
+ restock(){
+  const next=this.board.restock()
+  if(!next)return null
+  this.board=next
+  this.bedding.stable=false
+  this.frame=0
+  this.tick(0)
+  return next
+ }
  aimAt(e){
   const b=this.board
   if(b.phase!=='aim'&&b.phase!=='carry')return

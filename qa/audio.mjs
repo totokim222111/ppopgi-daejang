@@ -18,7 +18,7 @@ try{
    return play.apply(this,args)
   }
  })
- await p.goto(process.argv[2]||'http://127.0.0.1:5184/')
+ await p.goto(process.argv[2]||'http://127.0.0.1:5193/')
  await p.evaluate(()=>__qaHook.open(1,37))
  await p.waitForFunction(()=>sounds.includes(610)&&window.music?.currentTime>0)
  const result=await p.evaluate(()=>{
@@ -30,10 +30,11 @@ try{
   __qaHook.step(12)
   const drop=sounds.splice(0)
   document.querySelector('#sound').click()
-  return {opening,travel,drop,loop:music.loop,muted:music.paused}
+  return {opening,travel,drop,src:new URL(music.currentSrc).pathname,loop:music.loop,muted:music.paused}
  })
  console.log(result)
  assert.ok(result.travel.some(n=>n===193||n===340))
  assert.ok(result.drop.includes(720)&&result.drop.includes(297)&&result.drop.includes(260))
+ assert.equal(result.src,'/sound/window-yue2.mp3')
  assert.ok(result.loop&&result.muted)
 }finally{await browser.close()}

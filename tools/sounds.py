@@ -1,6 +1,5 @@
 """Prepare local, mono CC0 foley for the game. See public/sound/CREDITS.txt."""
 from pathlib import Path
-from subprocess import run
 import requests
 import numpy as np
 from scipy.io import wavfile
@@ -30,6 +29,3 @@ for name,no,start,length in [
   x[-n:]*=np.linspace(1,0,n)
   x[:40]*=np.linspace(0,1,40)
  wavfile.write('public/sound/'+name+'.wav',rate,(x*(29100/np.max(np.abs(x)))).astype(np.int16))
-music=out/'amusement_park_stage_bpm150.mp3'
-download(music,'https://opengameart.org/sites/default/files/'+music.name)
-run(['ffmpeg','-y','-loglevel','error','-i',str(music),'-af','loudnorm=I=-18:TP=-2:LRA=8','-ar','44100','-b:a','144k','-map_metadata','-1','public/sound/park.mp3'],check=True)

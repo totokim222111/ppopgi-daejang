@@ -12,7 +12,7 @@ import {Cabinet} from './machine.js'
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const title=$('#title'),start=$('#start'),game=$('#game'),hud=$('#hud'),bag=$('#bag'),last=$('#last'),dialog=$('#modal'),sheet=$('.sheet'),loading=$('#loading'),drop=$('#drop'),enter=$('#enter'),stick=$('#stick')
-const album=$('#album')
+const album=$('#album'),refill=$('#refill')
 let collection={},credit=0
 const SAVE='ppopgi-save-v1'
 let budget=budgets[0],save,legacy=0,canSave=true
@@ -45,7 +45,7 @@ function clearInput(){
  servo(0)
 }
 function toast(str,seconds=1.65){
- $('#toast').classList.toggle('result',!!board&&!!str&&str.length<20)
+
  $('#toast').textContent=str;$('#toast').hidden=!str;toastTime=seconds
 }
 function showDialog(title,inner,isAlbum=false){
@@ -121,6 +121,7 @@ function help(){
  '<p>인형을 모아 보세요. 가방에 있는 인형을 팔면 다시 도전할 수 있어요. 게임 속 원화는 실제 돈으로 바꿀 수 없어요.</p>'+
  '<h3>뽑기방</h3><p>기계를 누르면 그 앞으로 걸어가요. 조이스틱으로 직접 걸어간 뒤 입장할 수도 있어요. '+(keyboard?'WASD 또는 방향키로 이동하고 E로 입장해요.':'')+'</p>'+
  '<h3>집게 맞추기</h3><p>원하는 인형을 누르고 조이스틱으로 집게 위치를 맞춘 뒤 뽑기를 누르세요. 화면을 끌면 시점이 바뀌고 카메라 버튼을 누르면 위에서 볼 수 있어요. '+(keyboard?'숫자 1~4로 기술을 고르고 스페이스바로 뽑아요. C로 시점을 바꿔요.':'')+'</p>'+
+ '<h3>인형 채우기</h3><p>인형이 줄면 자동으로 조금씩 채워져요. 집게가 멈춰 있을 때 인형 채우기를 누르면 이 기계만 무료로 가득 채우고 위치를 섞어요.</p>'+
  '<h3>운반과 놓기</h3><p>인형이 올라가면 자동으로 출구로 옮겨요. 운반 중 조이스틱을 움직이면 3.6초까지 직접 옮길 수 있어요. 놓기 버튼으로 출구 옆에 탑을 쌓아 보세요.</p>'+
  actions.map((s,i)=>'<h3>'+s+'</h3><p>'+advice[i]+'</p>').join('')+
  '<h3>인형 도감</h3><p>500원 키링 15종과 1,000원 인형 18종을 모아요. 랜덤박스도 1,000원 도감에 기록돼요. 판매하거나 새로 시작해도 도감에 남아요. '+(keyboard?'G로 도감, B로 가방을 열어요.':'')+'</p>'+
@@ -177,9 +178,11 @@ function modeSet(i,feedback=true){
 $$('#modes button').forEach((b,i)=>b.onclick=()=>modeSet(i))
 function controls(){
  let idle=board.phase==='aim',held=board.held!=null
+ const empty=idle&&!board.toys.length
+ refill.disabled=!idle
  drop.disabled=!idle&&!held
- drop.querySelector('span').textContent=held?'놓기':idle?'뽑기':'작동 중'
- drop.querySelector('small').textContent=idle?money(board.m.cost):held?'지금!':''
+ drop.querySelector('span').textContent=empty?'채우기':held?'놓기':idle?'뽑기':'작동 중'
+ drop.querySelector('small').textContent=empty?'무료':idle?money(board.m.cost):held?'지금!':''
  $('#back').disabled=bag.disabled=album.disabled=!idle
  for(let v of $$('#modes button'))v.disabled=!idle
 }
@@ -201,9 +204,26 @@ function event(f,b){
  else if(f==='loose')tone(438,.18,116,.34)
  controls()
 }
+function restock(){
+ if(!board||board.phase!=='aim'||!loading.hidden||dialog.open)return
+ clearInput()
+ board=cab.restock()
+ acc=0;lastFrame=0
+ toast('');controls();saveNow()
+ tone(330,.17,494,.23)
+}
+refill.onclick=()=>{
+ if(!board||board.phase!=='aim'||!loading.hidden||dialog.open)return
+ if(!board.toys.length)return restock()
+ showDialog('인형 채우기','<p class="center">이 기계만 다시 채워요.<br>쌓아 둔 인형 탑은 사라져요.</p>'+
+  '<button id="confirm-refill" class="primary">무료로 채우기</button><button id="cancel-refill">그대로 두기</button>')
+ $('#confirm-refill').onclick=()=>{hide();restock()}
+ $('#cancel-refill').onclick=hide
+}
 function act(){
  if(!board||dialog.open||!loading.hidden)return
  if(board.phase!=='aim'){board.release();return}
+ if(!board.toys.length)return restock()
  if(g.cash<board.m.cost){
   if(g.bag.length)inventory()
   else if(g.cash<500)end()

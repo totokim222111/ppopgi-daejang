@@ -2,7 +2,7 @@
 import {chromium} from 'playwright-core'
 import {spawn} from 'node:child_process'
 import assert from 'node:assert/strict'
-import {newGame} from '../src/sim.js'
+import {newGame,Board,machines} from '../src/sim.js'
 if(process.platform==='win32'&&!spawn[Symbol.for('codex.isolatedChromium')])throw Error('No isolated browser')
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist']})
 const target=process.argv[2]||'http://127.0.0.1:5193/'
@@ -21,8 +21,11 @@ try{
  await p.goto(target,{waitUntil:'networkidle'})
  const tap=s=>p.locator(s).tap()
  const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('ppopgi-save-v1')))
- const restore=async(start,cash)=>{
-  const g={...newGame(start,39),cash,plays:9,won:2,collection:{kirby:2},boards:{1:{turn:3,v:2,toys:[]}}}
+ // Leave one prize in a far corner for a guaranteed final miss. Empty cabinets refill for free.
+ const fixture=new Board(machines[1],39).serialize().toys[0]
+ const single=[{...fixture,x:1.62,y:fixture.b,z:-1.12,rx:0,ry:0,rz:0}]
+ const restore=async(start,cash,toys=single)=>{
+  const g={...newGame(start,39),cash,plays:9,won:2,collection:{kirby:2},boards:{1:{turn:3,v:2,toys}}}
   await p.evaluate(g=>{
    localStorage.ppopgiRecord='8500'
    sessionStorage.setItem('restore',JSON.stringify(g))
@@ -62,7 +65,9 @@ try{
  await tap('#enter');await advance(2.4)
  await p.waitForSelector('[data-screen=machine]')
  assert.equal(await p.locator('#toast').isVisible(),false)
- await tap('#drop');await advance(11)
+ await tap('#drop')
+ assert.equal(await p.locator('#refill').isDisabled(),true)
+ await advance(11)
  await p.waitForSelector('#retry',{timeout:50000})
  await tap('#retry');await p.waitForSelector('[data-screen=hall]')
  const game=await read()
@@ -73,4 +78,29 @@ try{
  assert.equal((await p.locator('#start span').textContent()),'이어하기')
  assert.deepEqual(errors,[])
  console.log('Last coin -> game over -> immediate fresh 50,000 won game -> reload OK')
+ await restore(10000,7500,[])
+ if(dev)await p.evaluate(()=>__qaHook.freeze(true))
+ await tap('#start');await p.waitForSelector('[data-screen=hall]')
+ await tap('#enter');await advance(2.4)
+ await p.waitForSelector('[data-screen=machine]')
+ assert.equal(await p.locator('#drop small').textContent(),'무료')
+ await tap('#drop')
+ const filled=await read()
+ assert.ok(filled.boards[1].toys.length>10)
+ assert.equal(filled.boards[1].refills,1)
+ assert.equal(filled.cash,7500)
+ assert.equal(filled.plays,9)
+ await tap('#refill');await tap('#cancel-refill')
+ assert.deepEqual((await read()).boards,filled.boards)
+ await p.waitForTimeout(320)
+ await tap('#refill');await tap('#confirm-refill')
+ const mixed=await read()
+ assert.equal(mixed.boards[1].refills,2)
+ assert.notDeepEqual(mixed.boards[1].toys,filled.boards[1].toys)
+ assert.equal(mixed.boards[1].turn,3)
+ assert.deepEqual({...mixed,boards:null},{...filled,boards:null})
+ await p.reload({waitUntil:'networkidle'})
+ assert.deepEqual((await read()).boards,mixed.boards)
+ assert.deepEqual(errors,[])
+ console.log('Empty cabinet, free restock, cancel, confirm and persistence OK')
 }finally{await browser.close()}

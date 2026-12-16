@@ -72,7 +72,9 @@ function rig(id,unit){
   // time for the coil to come up to full voltage ('claw time'), wait before the reel starts, pause at the top
   // ('top delay') and the share of the holding voltage that is kept from the top onwards ('holdpower 3').
   down:[.12,.1,.15,.08,.2,.12][id],pause:[.15,.1,.15,.05,.25,.12][id],shut:[.7,.8,.8,.6,.95,.75][id],
-  dwell:[.15,.18,.15,.1,.25,.15][id],top:[.2,.15,.4,.1,.6,.25][id],third:[.85,.86,.8,.8,.82,.82][id]}
+  dwell:[.15,.18,.15,.1,.25,.15][id],top:[.2,.15,.4,.1,.6,.25][id],third:[.85,.86,.8,.8,.82,.82][id],
+  // Minimum top release stroke in full plunger travel. Allow less on boxes and oversized plush.
+  relief:[.215,.26,.105,.205,.105,.22][id]}
 }
 export const actions=['집기','끌기','치기','후리기']
 export const advice=['중앙을 맞추고 들어 올리세요. 이동 중에 놓으면 탑을 쌓을 수 있어요.','낮게 걸어 출구 쪽으로 당겨요. 바닥에 깔린 인형에 유리해요.','높은 곳에 걸린 인형을 출구 쪽으로 밀어 넘어뜨려요.','집게를 흔들어 멀리 날려요. 가벼운 인형일수록 잘 날아가요.']
@@ -259,8 +261,9 @@ const SPAN=.655
 // Full tilt, for shoving and swinging. Steering, carrying and going home use the machine's own speed and ramp.
 const SPEED=1.7,ACCEL=12,DOWN=1.5,UP=1.6
 export class Board {
- constructor(m,seed,stored,emit=()=>{}){
-  this.m=m;this.emit=emit;this.random=rng(seed+m.id*3512)
+ constructor(m,seed,stored,emit=()=>{},refills=stored?.refills??0){
+  this.seed=seed;this.refills=refills
+  this.m=m;this.emit=emit;this.random=rng(seed+m.id*3512+Math.imul(refills,0x9e3779b1))
   this.h=REST;this.phase='aim';this.t=0;this.held=null;this.mode=0
   this.rest=TOP-REST-HEAD*m.scale
   // A caught prize is wound up as far as the reel allows so it rides above the pile.
@@ -299,7 +302,15 @@ export class Board {
   {const r=rng(seed*7+m.id*131+5);r();r();const turn=(r()<.5?-1:1)*(.55+.45*r());this.claw.wy=turn*lerp(.5,1.2,m.rig.wear)}
  }
  reroll(seed){this.random=rng((seed^((this.m.id+1)*789337)) + Math.imul(this.turn+1,7622243))}
- serialize(){return {v:2,turn:this.turn,toys:this.toys.filter(t=>!t.out).map(({k,x,y,z,rx,ry,rz,r,b,soft,mass,special})=>({k,x,y,z,rx,ry,rz,r,b,soft,mass,special}))}}
+ restock(){
+  if(this.phase!=='aim')return null
+  const next=new Board(this.m,this.seed,null,this.emit,this.refills+1)
+  // Only the pile changes. A refill never resets or consumes a paid turn.
+  next.turn=this.turn
+  next.reroll(this.seed)
+  return next
+ }
+ serialize(){return {v:2,turn:this.turn,refills:this.refills,toys:this.toys.filter(t=>!t.out).map(({k,x,y,z,rx,ry,rz,r,b,soft,mass,special})=>({k,x,y,z,rx,ry,rz,r,b,soft,mass,special}))}}
  spawn(k,x,y,z,top=false){
   const {random:r,m}=this
   const p=proxies[k]
@@ -414,7 +425,12 @@ export class Board {
   if(this.phase!=='aim')return false
   this.reroll(seed);this.turn++;this.wins=[];this.mode=mode;this.miss='';this.manual=false;this.caught=false
   for(const slot of this.slots){if(slot.toy)this.onContact?.(slot.info,false);slot.toy=null}
-  this.strong=this.random()<this.m.rig.strong
+  const setting=this.random(),boost=this.m.rig.strong
+  this.strong=setting<boost
+  // Separate the strong and two ordinary grab profiles. The draw chooses the
+  // linkage travel, never whether a prize falls. Other techniques keep their timing.
+  this.backoff=mode===0&&setting>=boost&&setting<boost+.7
+  this.apex=null
   // Coil voltage for this play: every play grabs firmly, only some keep that force on the way up.
   this.hold=this.strong?Math.max(.86,this.m.grip[1])+.2*this.random():lerp(this.m.grip[0],this.m.grip[1],this.random())
   // The slack switch stops the reel a moment after the cable goes light. Now and then its lever sticks, more often on a
@@ -712,6 +728,12 @@ export class Board {
    num-=load[i]+S*e/(link+S);den+=S*link/(link+S)
   }
   let move=num/den
+  // Ease back the plunger stop, leaving each finger free to open farther under
+  // load. Its travel starts at the actual grip width and continues through carry.
+  if(this.apex!=null&&(this.phase==='lift'||this.phase==='carry')){
+   const limit=this.apex-this.stroke*smooth(this.eased/.2)
+   move=Math.min(move,limit-q)
+  }
   // End stops: fully open the fingers knock against the neck, fully shut the spider meets the coil.
   if(q+move<0){c.cv=-g.clack*move/dt;move=-q}else if(q+move>1){c.cv=-g.clack*move/dt;move=1-q}else c.cv=move/dt
   if(Math.abs(c.cv)<.02&&(q+move<=0||q+move>=1))c.cv=0
@@ -784,8 +806,15 @@ export class Board {
     wind=c.len>top+.005?-UP:0
     if(wind===0&&t>.2){
      // 'Top delay'. An empty claw travels to the chute and opens there all the same.
+     if(!this.topped&&this.backoff&&this.held&&!this.strong){
+      this.apex=c.closed
+      // Wide boxes and jumbo prizes are already holding the fingers apart.
+      const travel=g.relief+(m.box||m.tower ? .08 : .11)*this.random()
+      this.stroke=Math.min(this.apex*.60,travel)
+     }
      this.topped=true
-     if((this.rested+=dt)>=(mode===1?0:g.top)){
+     const pause=this.apex!=null?Math.max(.29,g.top):g.top
+     if((this.rested+=dt)>=(mode===1?0:pause)){
       if(!this.caught)this.miss='집게가 비껴갔어요'
       this.enter(this.held||mode===0?'carry':'home')
      }

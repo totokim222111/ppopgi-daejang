@@ -1,6 +1,6 @@
 let ac,master,motor,amp,recorded,glassIndex=0
 const samples=new Map()
-const music=new Audio('/sound/park.mp3');music.loop=true;music.volume=.21;music.preload='none'
+const music=new Audio('/sound/window-yue2.mp3');music.loop=true;music.volume=.16;music.preload='none'
 export let on=true
 try {on=localStorage.ppopgiMute!=='1'}catch{}
 export function toggle(){on=!on;try {localStorage.ppopgiMute=on?'0':'1'}catch{};audio()}
@@ -8,6 +8,13 @@ export function audio(play=true){
  try{
   if(!ac&&on){
    ac=new AudioContext();master=ac.createGain();master.connect(ac.destination)
+   // iOS can ignore element.volume. Set the music level on its own Web Audio bus.
+   if(ac.createMediaElementSource){
+    const level=ac.createGain()
+    level.gain.value=.16
+    ac.createMediaElementSource(music).connect(level).connect(ac.destination)
+    music.volume=1
+   }
    motor=ac.createOscillator();amp=ac.createGain();amp.gain.value=0
    motor.type='triangle';motor.connect(amp).connect(master);motor.start()
    for(const name of ['glass1','glass2','glass3','servo','clack','release','coin'])loadSample(name)
@@ -26,12 +33,12 @@ export function tone(f=750,d=.11,n=f*.9,v=.3,delay=0,type='sine'){
  if(!on||!ac)return
  let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay
  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(n,t+d)
- g.gain.setValueAtTime(.0002,t);g.gain.linearRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d)
+ g.gain.setValueAtTime(.0002,t);g.gain.linearRampToValueAtTime(v*.68,t+.013);g.gain.exponentialRampToValueAtTime(.0001,t+d)
  o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)
 }
 export function jingle(win=true){
- const notes=win?[659,784,988,1319,1568]:[440,349,294]
- notes.forEach((n,i)=>tone(n,.34,n,.32,i*.085,'triangle'))
+ const notes=win?[392,494,587,740]:[349,294]
+ notes.forEach((n,i)=>tone(n,.38,n,.22,i*.105,'sine'))
 }
 async function loadSample(name){
  try{

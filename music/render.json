@@ -1,0 +1,15 @@
+{
+  "name": "window",
+  "formats": [
+    "mp3",
+    "wav24",
+    "json"
+  ],
+  "bitrate": 256,
+  "analyze": true,
+  "yue2": "required",
+  "yue2_seed": 312,
+  "yue2_style": "Gentle low-key instrumental soul jazz, warm mellow Fender Rhodes, soft felt piano melody, upright bass, distant legato string pad, intimate, calm and airy, no vocals, no drums, no percussion, soft attacks, smooth dynamics, relaxed 86 bpm, cozy late-night lounge loop",
+  "json_path": "music/window.json",
+  "out_dir": "art/window"
+}
