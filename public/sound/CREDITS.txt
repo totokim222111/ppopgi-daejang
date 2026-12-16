@@ -1,0 +1,15 @@
+뽑기대장 · 사용 음원
+CC0 1.0   https://creativecommons.org/publicdomain/zero/1.0/
+
+park.mp3 — MintoDog, Amusement park Stage (loop, loudness normalization)
+https://opengameart.org/content/amusement-park-stage
+
+BigSoundBank — CC0 field recordings, cropped and normalized
+glass1.wav, glass2.wav, glass3.wav — Knock on a Glass Door #1
+https://bigsoundbank.com/knock-on-a-glass-door-1-s0319.html
+servo.wav — Servomotor 3, 180° #1 (crossfaded loop)
+https://bigsoundbank.com/servomotor-3-180-1-s2931.html
+coin.wav — Coins #1
+https://bigsoundbank.com/coins-1-s0193.html
+clack.wav, release.wav — Lock
+https://bigsoundbank.com/lock-s0191.html

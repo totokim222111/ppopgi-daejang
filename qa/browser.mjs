@@ -1,0 +1,156 @@
+import {chromium} from 'playwright-core'
+import {spawn} from 'node:child_process'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+if(!spawn[Symbol.for('codex.isolatedChromium')])throw Error('Isolated input session unavailable')
+const target=process.argv[2]||'http://127.0.0.1:5193/'
+const dev=/127\.0\.0\.1:(5193|5184)/.test(target)
+const errors=[]
+for(const mobile of [false,true]){
+ const profile=await mkdtemp(path.join(tmpdir(),'ppopgi-controls-'))
+ let c
+ try{
+ c=await chromium.launchPersistentContext(profile,{
+  channel:'chrome',headless:true,
+  args:process.argv.includes('cpu')?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']:['--enable-gpu','--ignore-gpu-blocklist'],
+  viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1
+ })
+ const p=c.pages()[0]||await c.newPage()
+ p.setDefaultTimeout(65000)
+ const press=async s=>{const a=p.locator(s);return mobile?a.tap():a.click()}
+ const wait=async s=>p.waitForSelector(s,{state:'visible'})
+ const until=async f=>p.waitForFunction(f)
+ const data=async()=>await p.evaluate(()=>JSON.parse(localStorage.getItem('ppopgi-save-v1')))
+ const advance=async t=>p.evaluate(t=>window.__qaHook.step(t),t)
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,280))})
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('response',r=>{if(r.status()>=400)errors.push([r.status(),new URL(r.url()).pathname])})
+ await p.goto(target,{waitUntil:'networkidle'})
+ console.log(mobile?'touch':'desktop','ready')
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true)
+ await press('#help');await wait('#modal[open]');await press('.exit')
+ await press('#sound');await press('#sound')
+ await press('#album');await wait('.album[open]')
+ assert.equal(await p.locator('.dolls li').count(),15)
+ await press('[data-tier="1000"]')
+ assert.equal(await p.locator('.dolls li').count(),18)
+ if(mobile){
+  const session=await c.newCDPSession(p)
+  const swipe=(type,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:160,y}]:[]})
+  await swipe('touchStart',665)
+  for(let y=630;y>175;y-=35)await swipe('touchMove',y)
+  await swipe('touchEnd')
+  await until(()=>document.querySelector('.dolls li:last-child').getBoundingClientRect().bottom<=document.querySelector('.sheet').getBoundingClientRect().bottom+1)
+  await session.detach()
+  await press('[data-tier="500"]')
+  assert.equal(await p.locator('.sheet').evaluate(s=>s.scrollTop),0)
+ }
+ await press('.exit')
+ const amount=mobile?50000:100000
+ await press('[data-cash="'+amount+'"]')
+ if(dev)await p.evaluate(()=>{Date.now=()=>39;window.__qaHook.freeze(true)})
+ await press('#start')
+ await wait('[data-screen=hall] #enter')
+ if(dev){
+  await advance(.1)
+  assert.deepEqual(await p.evaluate(()=>[__qaHook.view.actor.p.name,...__qaHook.view.guests.map(g=>g.body.p.name)]),['gemhwang','chatjip','claude'])
+ }
+ assert.equal((await data()).cash,amount)
+ if(dev){
+  if(!mobile){
+   await p.keyboard.down('ArrowUp');await advance(.3);await p.keyboard.up('ArrowUp')
+   const dz=await p.evaluate(()=>window.__qaHook.stats.pos.z)
+   assert.ok(dz<2)
+  }else{
+   const pos=await p.locator('#stick').boundingBox()
+   await p.touchscreen.tap(pos.x+pos.width*.88,pos.y+pos.height*.5)
+  }
+ }
+ if(mobile)await p.touchscreen.tap(133,330)
+ else await p.keyboard.press('e')
+ if(dev)await advance(2.4)
+ await wait('[data-screen=machine] #drop')
+ if(dev)await advance(.2)
+ const before=await data()
+ assert.ok(before.boards[1])
+ console.log('entered',Object.keys(before.boards))
+ await press('#zoom');await press('#zoom');await press('#angle');await press('#angle')
+ if(dev)await advance(.1)
+ if(!mobile)await p.keyboard.press('Space')
+ else await press('#drop')
+ if(dev)await advance(9)
+ else await until(()=>document.querySelector('#modal').open||document.querySelector('#drop span').innerText==='뽑기')
+ let result=await data()
+ assert.equal(result.cash,amount-1000)
+ assert.equal(result.plays,1)
+ console.log('round',result.won,result.bag.length)
+ if(dev)assert.equal(result.won,1)
+ if(result.won){
+  assert.equal(result.collection[result.bag[0].k],1)
+  await press('#hold');await press('#bag')
+  await press('#sellall');assert.equal((await data()).cash,result.cash+result.bag.reduce((v,b)=>v+b.price,0))
+ }
+ if(dev){
+  await press('#album')
+  assert.equal(await p.locator('[data-tier="1000"]').getAttribute('aria-pressed'),'true')
+  assert.equal(await p.locator('.dolls .owned').count(),1)
+  assert.equal(await p.locator('.milestone .reached').count(),1)
+  await press('.exit')
+  await press('#modes button:nth-child(4)')
+  let xy=await p.locator('#game').boundingBox()
+  if(mobile)await p.touchscreen.tap(xy.width*.57,xy.height*.52)
+  else await p.mouse.click(xy.width*.63,xy.height*.64)
+  await advance(.55)
+  await press('#drop');await advance(9)
+  if(await p.locator('#hold').count()&&await p.locator('#hold').isVisible())await press('#cashout')
+  assert.equal((await data()).plays,2)
+ }
+ await press('#back');await wait('[data-screen=hall]')
+ if(dev){
+  await advance(.2)
+  if(mobile){
+   // Hold the stick on the walkable aisle, then release and ensure the avatar stops.
+   const r=await p.locator('#stick').boundingBox()
+   const oldPos=await p.evaluate(()=>window.__qaHook.stats.pos.x)
+   const session=await c.newCDPSession(p)
+   const finger=async(type,points)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:points})
+   const touch=(t)=>[{x:r.x+r.width*t,y:r.y+r.height*.5}]
+   await finger('touchStart',touch(.5));await finger('touchMove',touch(.88))
+   await advance(.46);await finger('touchEnd',[])
+   const moved=await p.evaluate(()=>window.__qaHook.stats.pos.x)
+   assert.ok(moved>oldPos+1)
+   await advance(.24);assert.equal(await p.evaluate(()=>window.__qaHook.stats.pos.x),moved)
+   await session.detach()
+  }
+  for(const i of [0,2,3,4,5]){
+   await p.evaluate(async id=>await __qaHook.open(id),i)
+   await wait('[data-screen=machine] #drop')
+   await press('#modes button:nth-child('+(1+i%4)+')')
+   await press('#drop');await advance(10)
+   if(await p.locator('#hold').isVisible())await press('#cashout')
+   assert.equal((await data()).plays,1)
+   await press('#back')
+  }
+ }
+ const retained=await data()
+ await p.reload({waitUntil:'networkidle'})
+ assert.equal((await p.locator('#start').innerText()).trim(),'이어하기')
+ await press('#start');await wait('[data-screen=hall] #enter')
+ assert.equal((await data()).cash,retained.cash)
+ await press('#back');await press('#new');await press('#reset');await wait('.options')
+ assert.equal(await p.locator('[data-cash="10000"]').isVisible(),true)
+ await press('#start');await wait('[data-screen=hall] #enter')
+ assert.deepEqual((await data()).collection,retained.collection)
+ assert.equal((await data()).bag.length,0)
+ if(dev){
+  const initial=await p.evaluate(()=>__qaHook.view.guests.map(g=>g.pos))
+  await advance(16)
+  const changed=await p.evaluate(()=>__qaHook.view.guests.map(g=>g.pos))
+  assert.ok(changed.every((g,i)=>Math.hypot(g.x-initial[i].x,g.z-initial[i].z)>.1))
+ }
+ console.log('OK',mobile?'mobile':'desktop')
+ }finally{if(c)await c.close();await rm(profile,{recursive:true,force:true});console.log({errors})}
+}
+assert.deepEqual(errors,[])

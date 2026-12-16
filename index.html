@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>뽑기대장 · 3D 인형뽑기</title>
+<meta name="description" content="젬짱과 함께 뽑기방을 둘러보고 33종의 인형을 모아 보세요.">
+<meta name="theme-color" content="#0a1d34">
+<meta property="og:title" content="뽑기대장 · 3D 인형뽑기">
+<meta property="og:description" content="500원 키링부터 1,000원 점보까지. 집게를 움직여 인형 도감을 채워 보세요!">
+<meta property="og:image" content="https://ppopgi-daejang.pages.dev/cover.webp">
+<link rel="icon" href="/prizes/kirby.webp">
+<link rel="preload" href="/cover.webp" as="image">
+<link rel="preload" href="/round.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body data-screen="title">
+<main>
+ <canvas id="game" aria-label="3D 인형뽑기방"></canvas>
+ <section id="title" aria-label="시작 화면">
+  <div class="photo"></div>
+  <div class="menu">
+   <h1><img src="/mark.webp" width="1536" height="768" alt="뽑기대장"></h1>
+   <div id="startmoney">
+    <h2>시작 자금</h2>
+    <div class="options" role="group" aria-label="시작 자금">
+     <button data-cash="10000" aria-pressed="true">10,000원</button>
+     <button data-cash="50000" aria-pressed="false">50,000원</button>
+     <button data-cash="100000" aria-pressed="false">100,000원</button>
+    </div>
+   </div>
+   <div id="last" hidden></div>
+   <button class="primary" id="start"><i data-icon="play"></i><span>게임 시작</span></button>
+   <button id="new" class="sub" hidden>새로 시작</button>
+  </div>
+ </section>
+ <div id="hud" hidden>
+  <header>
+   <button id="back" class="round" aria-label="돌아가기"><i data-icon="back"></i></button>
+   <div class="money"><i class="coin">₩</i><b id="cash"></b></div>
+   <button id="bag"><i data-icon="bag"></i><span id="count">0</span></button>
+  </header>
+  <div id="hint"></div>
+  <div id="stick" role="group" aria-label="가상 조이스틱">
+   <i data-icon="up"></i><i data-icon="up"></i><i data-icon="up"></i><i data-icon="up"></i>
+   <div id="knob"></div>
+  </div>
+  <div id="hallbar">
+   <span class="keys"><kbd>WASD</kbd> 이동</span>
+   <button class="primary" id="enter"></button>
+   <span class="keys"><kbd>E</kbd> 입장</span>
+  </div>
+  <div id="playbar">
+   <div class="angles">
+    <button id="angle" class="round" aria-label="위에서 보기"><i data-icon="cam"></i></button>
+    <button id="zoom" class="round" aria-label="확대"><i data-icon="zoom"></i></button>
+   </div>
+   <div id="modes" role="group" aria-label="기술 선택">
+    <button aria-pressed="true"><i data-icon="grab"></i>집기</button>
+    <button aria-pressed="false"><i data-icon="drag"></i>끌기</button>
+    <button aria-pressed="false"><i data-icon="hit"></i>치기</button>
+    <button aria-pressed="false"><i data-icon="swing"></i>후리기</button>
+   </div>
+   <button id="drop" class="primary"><span>뽑기</span><small></small></button>
+  </div>
+  <div id="toast" hidden aria-live="polite"></div>
+ </div>
+ <nav>
+  <button class="round" id="album" aria-label="인형 도감" title="인형 도감 (G)"><i data-icon="album"></i><span>도감</span></button>
+  <button class="round" id="sound" aria-label="소리 끄기"><i data-icon="sound"></i></button>
+  <button class="round" id="help" aria-label="게임 방법"><i data-icon="help"></i></button>
+ </nav>
+ <dialog id="modal" aria-labelledby="dialog-title">
+  <button class="exit round" aria-label="닫기"><i data-icon="close"></i></button>
+  <h2 id="dialog-title"></h2>
+  <div class="sheet"></div>
+ </dialog>
+ <div id="loading" hidden role="status"><img src="/claw.webp" alt=""><b>뽑기방 준비 중</b></div>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

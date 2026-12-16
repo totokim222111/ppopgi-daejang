@@ -1,0 +1,383 @@
+import {albumSheet} from './album.js'
+import {collect,portrait,upgradeSave} from './catalog.js'
+import {icon} from './icons.js'
+import {Board,machines,newGame,money,net,step,advice,gossip,actions,prize,clamp} from './sim.js'
+import {audio,toggle,on,tone,servo,jingle,clack,glass,coin} from './sound.js'
+import {Screen,artwork} from './stage.js'
+import {loadCast} from './cast.js'
+import {Hall} from './hall.js'
+import {loadToys} from './toys.js'
+import {Cabinet} from './machine.js'
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
+const title=$('#title'),start=$('#start'),game=$('#game'),hud=$('#hud'),bag=$('#bag'),last=$('#last'),dialog=$('#modal'),sheet=$('.sheet'),loading=$('#loading'),drop=$('#drop'),hint=$('#hint'),enter=$('#enter'),stick=$('#stick')
+const album=$('#album')
+let collection={},credit=0
+const SAVE='ppopgi-save-v1'
+let budget=10000,save,record=0,canSave=true
+try{
+ const data=JSON.parse(localStorage.getItem(SAVE))
+ if(data&&Array.isArray(data.bag)&&data.boards&&Number.isFinite(data.cash)){credit=upgradeSave(data);save=data;collection=save.collection}
+ record=Number(localStorage.ppopgiRecord)||0
+}catch{}
+let screen,hall,board,cab,playing=false,worldReady,mode=0,g,freeze=false,toastTime=0,gameTime=0,acc=0,lastFrame=0,look=null,ptr=null,stickX=0,stickZ=0,near=null,previousFocus,spentTime=0
+const keys=new Set()
+function saveNow(){
+ if(!g)return
+ save=g
+ if(board&&board.phase==='aim')g.boards[board.m.id]=board.serialize()
+ try{
+  localStorage.setItem(SAVE,JSON.stringify(g))
+  if(net(g)>record){record=net(g);localStorage.ppopgiRecord=String(record)}
+ }catch{canSave=false}
+}
+function clearInput(){
+ keys.clear();look=null;ptr=null;stickX=stickZ=0;$('#knob').style.transform=''
+ servo(0)
+}
+function toast(str,seconds=1.65){
+ $('#toast').classList.toggle('result',!!board&&!!str&&str.length<20)
+ $('#toast').textContent=str;$('#toast').hidden=!str;toastTime=seconds
+}
+function showDialog(title,inner,isAlbum=false){
+ clearInput()
+ dialog.classList.toggle('album',isAlbum);sheet.scrollTop=0
+ $('#dialog-title').textContent=title;sheet.innerHTML=inner
+ if(!dialog.open){previousFocus=document.activeElement;dialog.showModal()}
+ dialog.scrollTop=0
+}
+function hide(){
+ dialog.close()
+ if(previousFocus?.matches('button')&&previousFocus.offsetWidth&&previousFocus.closest('dialog')===null)previousFocus.focus({preventScroll:true})
+ clearInput()
+}
+album.onclick=()=>{
+ if(!loading.hidden||dialog.open||(board&&board.phase!=='aim'))return
+ showDialog('인형 도감','',true)
+ albumSheet(sheet,collection,board?.m.cost??500)
+}
+$('.exit').onclick=hide
+dialog.oncancel=e=>{e.preventDefault();hide()}
+dialog.onclick=e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)hide()}
+function account(){
+ $('#cash').textContent=money(g.cash);$('#count').textContent=g.bag.length
+ bag.ariaLabel='가방 '+g.bag.length+'개'
+}
+function picker(){
+ const resume=!!save&&(save.cash>=500||save.bag.length)
+ $('#startmoney').hidden=!!resume;$('#new').hidden=!resume;last.hidden=!resume
+ if(resume)last.textContent=money(save.cash)+'  ·  인형 '+save.bag.length+'개'
+ start.querySelector('span').textContent=resume?'이어하기':'게임 시작'
+}
+function selectCash(b){
+ budget=Number(b.dataset.cash)
+ for(let v of $$('.options button'))v.setAttribute('aria-pressed',b===v)
+ tone(625,.13,883)
+}
+for(let el of $$('.options button'))el.onclick=()=>selectCash(el)
+function audioButton(){
+ const el=$('#sound')
+ el.innerHTML=icon(on?'sound':'mute')
+ el.ariaLabel=on?'소리 끄기':'소리 켜기'
+}
+audioButton()
+$('#sound').onclick=()=>{toggle();audioButton();tone()}
+$('#new').onclick=()=>{
+ showDialog('새로 시작할까요?','<p class="center">새 게임을 시작하면 지금의 잔액과 인형은 사라져요.<br>인형 도감과 최고 수익 기록은 남습니다.</p><button class="primary" id="reset">시작 자금 다시 고르기</button>')
+ $('#reset').onclick=()=>{save=null;credit=0;picker();hide()}
+}
+function help(){
+ const keyboard=matchMedia('(pointer:fine)').matches
+ showDialog('게임 방법',
+ '<p>젬짱과 인형을 모아 보세요. 가방에 있는 인형을 팔면 다시 도전할 수 있어요. 게임 속 원화는 실제 돈으로 바꿀 수 없어요.</p>'+
+ '<h3>뽑기방</h3><p>기계를 누르면 그 앞으로 걸어가요. 조이스틱으로 직접 걸어간 뒤 입장할 수도 있어요. '+(keyboard?'WASD 또는 방향키로 이동하고 E로 입장해요.':'')+'</p>'+
+ '<h3>집게 맞추기</h3><p>원하는 인형을 누르고 조이스틱으로 조준점을 맞춘 뒤 뽑기를 누르세요. 화면을 끌면 시점이 바뀌고 카메라 버튼을 누르면 위에서 볼 수 있어요. '+(keyboard?'숫자 1~4로 기술을 고르고 스페이스바로 뽑아요. C로 시점을 바꿔요.':'')+'</p>'+
+ '<h3>기계마다 달라요</h3><p>오래된 기계일수록 집게가 크게 흔들리고 힘이 고르지 않아요. 흔들릴 때 내리면 빗나가고 쥐는 힘도 약해지니 멎을 때까지 기다리세요.</p>'+
+ '<h3>힘이 풀리기 전에</h3><p>가끔 집게 힘이 강해져요. 인형이 올라가면 자동으로 출구로 옮겨요. 운반 중 조이스틱을 움직이면 3.6초까지 직접 옮길 수 있어요. 놓기 버튼으로 출구 옆에 탑을 쌓아 보세요.</p>'+
+ actions.map((s,i)=>'<h3>'+s+'</h3><p>'+advice[i]+'</p>').join('')+
+ '<h3>인형 도감</h3><p>500원 키링 15종과 1,000원 인형 18종을 모아요. 랜덤박스도 1,000원 도감에 기록돼요. 판매하거나 새로 시작해도 도감에 남아요. '+(keyboard?'G로 도감, B로 가방을 열어요.':'')+'</p>'+
+ '<h3>저장</h3><p>한 판이 끝날 때마다 이 브라우저에 자동 저장해요. 도중에 닫으면 이미 사용한 금액은 돌아오지 않아요.</p>'+
+ '<button class="primary" id="ok">확인</button>')
+ $('#ok').onclick=hide
+}
+$('#help').onclick=help
+function inventory(){
+ let total=g.bag.reduce((s,t)=>s+t.price,0)
+ let list=g.bag.length?g.bag.map((t,i)=>'<div class="row"><img src="'+portrait(t.k)+'" alt=""><b>'+t.name+'<small>'+money(t.price)+'</small></b><button data-sell="'+i+'">판매</button></div>').join(''):'<img src="/prizes/kirby.webp" alt=""><p class="center">아직 가방이 비어 있어요.<br>출구로 떨어진 인형이 여기에 모여요.</p>'
+ showDialog('내 가방',list+(total?'<button class="primary" id="sellall">모두 판매 · '+money(total)+'</button>':'')+
+ '<h3>이번 게임</h3><div class="total">보유 현금 <em>'+money(g.cash)+'</em></div><div class="total">인형 포함 순수익 <em>'+money(net(g))+'</em></div><div class="total">뽑은 인형 <em>'+g.won+'개</em></div><div class="total">역대 최고 수익 <em>'+money(record)+'</em></div>')
+ for(let btn of $$('[data-sell]'))btn.onclick=()=>{const t=g.bag.splice(Number(btn.dataset.sell),1)[0];sell(t.price)}
+ if(total)$('#sellall').onclick=()=>{g.bag=[];sell(total)}
+}
+function sell(price){
+ g.cash+=price;saveNow();account();jingle()
+ if(g.bag.length)inventory()
+ else{hide();toast('판매 완료  +'+money(price))}
+}
+bag.onclick=inventory
+function victory(){
+ const wins=board.wins
+ if(!wins.length)return
+ let cost=wins.reduce((a,t)=>a+t.price,0)
+ jingle()
+ showDialog(wins.length>1?wins.length+'개 동시 획득!':'뽑기 성공!',
+ wins.map(t=>'<img class="reward" src="'+portrait(t.k)+'" alt=""><h2>'+t.name+'</h2><div class="achievement">'+money(t.cost)+' 도감 · '+(t.milestone||'누적 '+collection[t.k]+'개')+'</div>').join('')+
+ '<div class="center"><button id="hold">가방에 보관</button></div><button id="cashout" class="primary">바로 판매 · '+money(cost)+'</button>')
+ $('#hold').onclick=hide
+ $('#cashout').onclick=()=>{g.bag.splice(-wins.length);sell(cost)}
+}
+function end(){
+ showDialog('자금을 다 썼어요','<img src="/prizes/snorlax.webp" alt=""><p class="center">'+g.plays+'번 도전해 인형 '+g.won+'개를 뽑았어요.</p><div class="total">최고 수익 <em>'+money(record)+'</em></div><button id="retry" class="primary">다시 도전</button>')
+ $('#retry').onclick=()=>{hide();goTitle()}
+}
+function modeSet(i,explain=true){
+ if(!board||board.phase!=='aim')return
+ mode=i
+ $$('#modes button').forEach((v,n)=>v.setAttribute('aria-pressed',i===n))
+ if(explain){toast(advice[i],2.55);tone()}
+}
+$$('#modes button').forEach((b,i)=>b.onclick=()=>modeSet(i))
+let tracked
+function quote(){
+ if(!board)return
+ const t=board.held||board.hit||board.pick(board.target||board.claw)
+ if(tracked===t)return
+ const item=t&&prize(board.m,t.k,t.special)
+ const label=board.m.box?'랜덤박스':item?item.name+' · '+money(item.price):board.m.name
+ tracked=t
+ if(hint.textContent!==label)hint.textContent=label
+}
+function controls(){
+ let idle=board.phase==='aim',held=board.held!=null
+ drop.disabled=!idle&&!held
+ drop.querySelector('span').textContent=held?'놓기':idle?'뽑기':'작동 중'
+ drop.querySelector('small').textContent=idle?money(board.m.cost):held?'지금!':''
+ $('#back').disabled=bag.disabled=album.disabled=!idle
+ for(let v of $$('#modes button'))v.disabled=!idle
+ tracked=undefined;quote()
+}
+function event(f,b){
+ if(f==='knock'){glass(b.rap,b.rapX);return}
+ if(f==='win'){
+  const w=b.wins.at(-1)
+  w.milestone=collect(collection,w);g.bag.push(w);g.won++;account()
+  g.boards[b.m.id]=b.serialize();saveNow()
+  tone(920,.22,1470,.4)
+ }else if(f==='done'){
+  saveNow()
+  if(b.wins.length)victory()
+  else if(g.cash<500){if(g.bag.length)inventory();else end()}
+  else{toast(b.miss||'조금 더 가까이!');jingle(false)}
+ }else if(f==='close'||f==='impact')clack()
+ else if(f==='home')clack(true)
+ else if(f==='seek'){coin();toast('')}
+ else if(f==='lift'&&b.strong&&b.held){toast('강집게 터졌다!',1.48);tone(770,.42,1540)}
+ else if(f==='loose'){tone(438,.18,116,.34);toast(b.miss)}
+ controls()
+}
+function act(){
+ if(!board||dialog.open||!loading.hidden)return
+ if(board.phase!=='aim'){board.release();return}
+ if(g.cash<board.m.cost){
+  if(g.bag.length)inventory()
+  else if(g.cash<500)end()
+  else toast('500원 기계에서 도전해 보세요')
+  return
+ }
+ g.cash-=board.m.cost;g.plays++
+ saveNow();account();board.drop(mode,g.seed)
+}
+drop.onclick=act
+$('#angle').onclick=()=>{
+ cab.view=1-cab.view;cab.pitch=cab.yaw=0
+ $('#angle').setAttribute('aria-pressed',!!cab.view);$('#angle').ariaLabel=cab.view?'정면 보기':'위에서 보기';tone()
+}
+$('#zoom').onclick=()=>{cab.zoom=1-cab.zoom;$('#zoom').setAttribute('aria-pressed',!!cab.zoom);$('#zoom').ariaLabel=cab.zoom?'축소':'확대';tone()}
+
+function busy(msg=''){
+ clearInput()
+ loading.querySelector('b').textContent=msg;loading.hidden=!msg
+}
+function error(err){
+ console.error(err);busy()
+ showDialog('준비하지 못했어요','<p class="center">네트워크와 WebGL 2 지원 여부를 확인해 주세요.<br>저장한 게임은 그대로 남아 있어요.</p><button class="primary" id="reload">새로고침</button>')
+ $('#reload').onclick=()=>location.reload()
+}
+async function init(){
+ const pic=artwork()
+ await Promise.all([pic,loadCast(),document.fonts.load('24px Jua','뽑기대장 123')])
+ screen=new Screen(game);hall=new Hall()
+}
+async function startGame(){
+ if(!loading.hidden)return
+ busy('뽑기방 준비 중');audio();tone(670,.26,1240);start.blur()
+ try{
+  if(!worldReady)worldReady=init()
+  await worldReady
+  g=save||newGame(budget);g.collection=collection
+  hall.preview(g.seed,g.boards)
+  playing=true;title.hidden=true;hud.hidden=false
+  goHall()
+  loadToys(near).catch(()=>{})
+  account();saveNow();busy()
+  if(!canSave)toast('이 브라우저에서는 자동 저장이 지원되지 않아요.',3)
+  else if(credit){toast('이전 인형 판매금 '+money(credit)+'이 입금됐어요',4);credit=0}
+  else if(!g.plays)toast('기계를 눌러 입장하세요',2.45)
+  if(g.cash<500){if(g.bag.length)inventory();else end()}
+ }catch(err){error(err)}
+}
+start.onclick=startGame
+function goHall(){
+ clearInput()
+ if(cab)cab.dispose()
+ if(board)hall.stock(board.m.id,board.toys.filter(t=>!t.out))
+ board=null;cab=null;near=null;hall.path=null
+ document.body.dataset.screen='hall'
+ $('#back').ariaLabel='시작 화면';$('#back').disabled=bag.disabled=album.disabled=false
+ hint.textContent='';toast('')
+ hall.tick(g.pos,0,0,0,gameTime,()=>{})
+ nearest()
+}
+function nearest(){
+ if(hall.near!==near){
+  near=hall.near
+  enter.innerHTML=near.name+'<small>'+money(near.cost)+'</small>  ›'
+  enter.ariaLabel=near.name+' 입장'
+ }
+}
+async function enterCab(m){
+ if(board||!playing||!loading.hidden||dialog.open)return
+ if(m==='shop'){inventory();return}
+ busy('인형 채우는 중')
+ try{
+  await loadToys(m);hall.path=null
+  board=new Board(m,g.seed,g.boards[m.id],event)
+  cab=new Cabinet(board);cab.tick(.016)
+  document.body.dataset.screen='machine'
+  $('#angle').setAttribute('aria-pressed',false);$('#zoom').setAttribute('aria-pressed',false)
+  $('#angle').ariaLabel='위에서 보기';$('#zoom').ariaLabel='확대'
+  $('#back').ariaLabel='뽑기방으로'
+  modeSet(0,false);controls();saveNow();toast('');busy()
+  if(!g.plays)toast('인형을 눌러 조준 · 화면을 끌어 시점 변경',3.1)
+  else toast(gossip[m.id],3.4)
+ }catch(err){error(err)}
+}
+enter.onclick=()=>{if(near){hall.path={...hall.list[near.id].dest,m:near};tone()}}
+function goTitle(){
+ saveNow();goHall();title.hidden=false;hud.hidden=true;playing=false;document.body.dataset.screen='title';picker();audio(false)
+}
+function back(){
+ if(!playing||!loading.hidden)return
+ if(board){if(board.phase==='aim'){saveNow();goHall()}else toast('집게가 돌아올 때까지 기다려 주세요.')}
+ else goTitle()
+}
+$('#back').onclick=back
+function joystick(e){
+ const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
+ const d=Math.max(r.width*.35,Math.hypot(x,y));stickX=x/d;stickZ=y/d
+ $('#knob').style.transform='translate('+stickX*r.width*.28+'px,'+stickZ*r.width*.28+'px)'
+}
+stick.onpointerdown=e=>{if(ptr!=null)return;ptr=e.pointerId;stick.setPointerCapture(ptr);joystick(e)}
+stick.onpointermove=e=>{if(e.pointerId===ptr)joystick(e)}
+stick.onlostpointercapture=stick.onpointercancel=e=>{if(e.pointerId===ptr){ptr=null;stickX=stickZ=0;$('#knob').style.transform=''}}
+game.onpointerdown=e=>{
+ if(look||dialog.open||!playing)return
+ game.setPointerCapture(e.pointerId)
+ look={id:e.pointerId,x:e.clientX,y:e.clientY,drag:false,yaw:cab?.yaw||0,tilt:cab?.pitch||0}
+}
+game.onpointermove=e=>{
+ if(look?.id!==e.pointerId)return
+ const dx=e.clientX-look.x,dy=e.clientY-look.y
+ if(Math.hypot(dx,dy)>7)look.drag=true
+ if(look.drag&&cab){
+  cab.yaw=clamp(look.yaw-dx/innerWidth*1.65,-.89,.89)
+  cab.pitch=clamp(look.tilt+dy/innerHeight*1.52,-.26,.68)
+ }
+ game.style.cursor=look.drag?'grabbing':'crosshair'
+}
+game.onpointerup=e=>{
+ if(look?.id!==e.pointerId)return
+ if(!look.drag){if(board)cab.aimAt(e);else hall.tap(e)}
+ look=null;game.style.cursor=''
+}
+game.onpointercancel=()=>look=null
+window.addEventListener('keydown',e=>{
+ if(dialog.open||!loading.hidden||e.altKey||e.metaKey||e.ctrlKey)return
+ const k=e.code
+ if(k==='Escape')return back()
+ if(k==='KeyG'&&!e.repeat){album.click();return}
+ if(!playing){
+  if(k==='Enter'&&document.activeElement===document.body)startGame()
+  return
+ }
+ if(k==='Enter'&&document.activeElement?.matches('button:focus-visible'))return
+ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
+ keys.add(k)
+ if(e.repeat)return
+ if(k==='KeyB')bag.click()
+ if(board){
+  if(k==='Space'||k==='Enter')act()
+  if(k==='KeyC')$('#angle').click()
+  if(/^Digit[1-4]$/.test(k))modeSet(+k[5]-1)
+ }else if(['KeyE','Space','Enter'].includes(k))enter.click()
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+window.addEventListener('blur',clearInput)
+window.addEventListener('resize',()=>{screen?.resize();clearInput()})
+document.addEventListener('visibilitychange',()=>{
+ clearInput();lastFrame=0;if(playing)audio(!document.hidden)
+})
+window.addEventListener('pagehide',saveNow)
+function axis(a,b){return Number(keys.has(a)||keys.has(b))}
+function tick(dt){
+ gameTime+=dt
+ if(toastTime>0&&(toastTime-=dt)<=0)toast('')
+ let x=stickX+axis('KeyD','ArrowRight')-axis('KeyA','ArrowLeft')
+ let z=stickZ+axis('KeyS','ArrowDown')-axis('KeyW','ArrowUp')
+ let mag=Math.max(1,Math.hypot(x,z));x/=mag;z/=mag
+ if(board){
+  acc+=dt
+  while(acc>=step){
+   const cr=Math.cos(cab.yaw),sn=Math.sin(cab.yaw)
+   board.update(step,x*cr+z*sn,z*cr-x*sn)
+   acc-=step
+  }
+  cab.tick(dt)
+  if(board.phase==='aim')quote()
+  const f=board.phase
+  const c=board.claw,speed=Math.hypot(c.vx,c.vz)
+  const reel=f==='lower'||f==='lift'
+  const moving=reel?1:Math.min(.86,speed*.51)
+  servo(dialog.open?0:moving,reel?(f==='lower'?88:157):97+21*speed)
+ }else{
+  hall.tick(g.pos,x,z,dt,gameTime,enterCab);nearest()
+  spentTime+=dt
+  if(spentTime>4){spentTime=0;saveNow()}
+ }
+}
+let slow=0,fast=0
+function frame(t){
+ requestAnimationFrame(frame)
+ if(!playing||document.hidden||dialog.open||!loading.hidden||freeze){lastFrame=0;return}
+ const d=lastFrame?(t-lastFrame)*.001:0;lastFrame=t
+ tick(Math.min(.08,d));screen.render(cab||hall)
+ if(d>.042)slow++;else slow=Math.max(0,slow-1)
+ fast=d>0&&d<.021?fast+1:0
+ if(slow>46&&screen.scale>.68){screen.scale=Math.max(.66,screen.scale-.15);screen.resize();slow=0}
+ if(fast>360&&screen.scale<1){screen.scale=Math.min(1,screen.scale+.08);screen.resize();fast=0}
+}
+picker()
+requestAnimationFrame(frame)
+if(import.meta.env.DEV){
+ window.__qaHook={
+  freeze(v){freeze=v},step(sec){for(let i=0;i<Math.round(120*sec);i++)if(!dialog.open)tick(step);this.render()},
+  render(dx=0,dy=0){const v=cab||hall,c=v.camera;c.setViewOffset(innerWidth,innerHeight,dx,dy,innerWidth,innerHeight);screen.render(v);c.clearViewOffset()},
+  async open(id=-1,seed=37){
+   freeze=true;save=newGame(budget,seed);await startGame()
+   if(id!==-1)await enterCab(machines[id])
+   toast('');this.step(.2)
+  },
+  get stats(){return {cash:g?.cash,won:g?.won,bag:g?.bag.length,phase:board?.phase,detail:screen?.stats,pos:g?.pos,c:board?.claw,now:g?.plays}},
+  get b(){return board},get view(){return cab||hall}
+ }
+}

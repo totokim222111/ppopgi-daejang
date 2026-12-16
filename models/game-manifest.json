@@ -1,0 +1,146 @@
+{
+  "cast/chatjip.glb": {
+    "bytes": 4313412,
+    "sha256": "6d62795681be8af7aa3af8c33a6ad77580e20c55da91c61240b8b87ceeabffd7"
+  },
+  "cast/claude.glb": {
+    "bytes": 4342900,
+    "sha256": "6c8acdf01b57486309919fb9d2fd389a6c16de4a3668d10ae4b1df61efa8df21"
+  },
+  "cast/gemhwang.glb": {
+    "bytes": 3418904,
+    "sha256": "ed10da92015ccc0b7d2332628a5d7535c9fefe51cda2726e9e241ad26880f905"
+  },
+  "prizes/armored.glb": {
+    "bytes": 559016,
+    "sha256": "2394ffa8e904e43078dc106783450e68c1fa88362239d199279589265f405db8"
+  },
+  "prizes/bowser.glb": {
+    "bytes": 607700,
+    "sha256": "bb51b85dd9643b81b1195001ead03f5480cdbde79b48d44cf7fc82a3df5720d4"
+  },
+  "prizes/buriburi.glb": {
+    "bytes": 548264,
+    "sha256": "5f115ac123cbd4ad6d66767e826f3420cf7bc278cdf1d78e1259da6c321f2198"
+  },
+  "prizes/doll03.glb": {
+    "bytes": 557188,
+    "sha256": "a2e0a6c169757e96f3c22f3942378b9fd4c863f1752a6afda1732ebd7bf46fe9"
+  },
+  "prizes/doll05.glb": {
+    "bytes": 643920,
+    "sha256": "8739a8feb6338a6c055d67dbe48d9d2dc98eb89256c78b6c857fcffa67e62315"
+  },
+  "prizes/doll06.glb": {
+    "bytes": 600876,
+    "sha256": "9b8aa6a524ed683a9dd88c7fc3511ed0317001af827b55d6c2580c73ea972c7d"
+  },
+  "prizes/eevee.glb": {
+    "bytes": 511488,
+    "sha256": "a676bd73c5c265889897f15025dced47f63e5871b02fd4871f6316ff8e9aac54"
+  },
+  "prizes/gengar.glb": {
+    "bytes": 510880,
+    "sha256": "a9446e37dea7f43342f56d75b728e2d820be2d638c8ce361fde9e72236b650fe"
+  },
+  "prizes/goblin.glb": {
+    "bytes": 511560,
+    "sha256": "bc9535a5c10b39a10ab0706047debea755c7f9b8fc7779132ba50d2117f2df4c"
+  },
+  "prizes/goomba.glb": {
+    "bytes": 517948,
+    "sha256": "dfd58cec50a203d3895abbdd227024976518141c8ad2e8131932bd5857180a9f"
+  },
+  "prizes/hachiware.glb": {
+    "bytes": 506672,
+    "sha256": "dc09dac04cf431291753b2b3b61bc070ce8cebb84ca41c0b3af863ea26e95c1e"
+  },
+  "prizes/jigglypuff.glb": {
+    "bytes": 490680,
+    "sha256": "19f97c29dc23fa479619d620ce2f7c6104b8c8f3d6e77a8c14de3bc23209e9e6"
+  },
+  "prizes/kabutomushi.glb": {
+    "bytes": 532356,
+    "sha256": "36ebc91064732645f71c895170190ed745bf60d1c9fdf13e0d57de57faee4570"
+  },
+  "prizes/kani.glb": {
+    "bytes": 513112,
+    "sha256": "74a25e4f9f938883b421a392f4e0fc7d4992ae1ea5353d32999603a383695f8c"
+  },
+  "prizes/kerrigan.glb": {
+    "bytes": 623620,
+    "sha256": "b35ca3cd2162ef57554347bc05d3a354f9556f4ddae7e49d846a9874ca5c64f9"
+  },
+  "prizes/kirby.glb": {
+    "bytes": 521156,
+    "sha256": "45e40b0ac5f1cd666ed432253f1b229bba95f0e3dbb97af743526f66d6b96223"
+  },
+  "prizes/koopa.glb": {
+    "bytes": 550560,
+    "sha256": "f7f2b2c8dc54f7bc63411cee29f1b7fd5fc0c042aabec797d38ee19579c50c24"
+  },
+  "prizes/link.glb": {
+    "bytes": 585884,
+    "sha256": "8a7ff705d5fcb60e075fe378928ff4e739d9037ad80a37a521a58f19ed96fb8f"
+  },
+  "prizes/marine.glb": {
+    "bytes": 564820,
+    "sha256": "216ef2171d246ca623e9d678904a01a5402f557cce28a14bc74b1647400e2597"
+  },
+  "prizes/mario.glb": {
+    "bytes": 568636,
+    "sha256": "8b8e950f468d0e6d602313a5ecd55a7b397094e0908e2e275f78403e1a03f052"
+  },
+  "prizes/megaman.glb": {
+    "bytes": 570624,
+    "sha256": "26c7b9d45afec8b1d065601673bb6b34fbaa0cc09d6383a2e4878ec0a0d78dfe"
+  },
+  "prizes/momonga.glb": {
+    "bytes": 513400,
+    "sha256": "d22fb2f3cc0434c0e8c7c1eb6e32e28ef266ebd60660fd49ce9ed51c7fca4b80"
+  },
+  "prizes/peach.glb": {
+    "bytes": 579436,
+    "sha256": "b795eff365f0ff3d88b11aafe3a0c725d36a008bf073c01fa5cd72acae3b97b1"
+  },
+  "prizes/pikachu.glb": {
+    "bytes": 520856,
+    "sha256": "780ea82da80a3378f321a5a9f8fe8672a4e133248ccbc34416aecb85c1f57c37"
+  },
+  "prizes/rakko.glb": {
+    "bytes": 507424,
+    "sha256": "e1139750ec5ba953bfb1ca962d58b8961794e24198975ee62316f088b960c923"
+  },
+  "prizes/shinchan.glb": {
+    "bytes": 553736,
+    "sha256": "0c94ef8e7d8d2940b019639f4c74441dc34c26f5239c81440ee13b3f84fcbef7"
+  },
+  "prizes/shisa.glb": {
+    "bytes": 527396,
+    "sha256": "ccab117a5db94ff86dc4f8cfcfb40cd97dbf71f6d46b1d51049b6a426ce5e843"
+  },
+  "prizes/snorlax.glb": {
+    "bytes": 505556,
+    "sha256": "adfdc06059bf6612323c725283d8b9c50532c91dc50cf12af4709aee0f410cd8"
+  },
+  "prizes/tassadar.glb": {
+    "bytes": 596504,
+    "sha256": "3d1a68d85b5aa047106742ded1c055b6a8f5728997ba8a2492a858dcc1b5ede2"
+  },
+  "prizes/toad.glb": {
+    "bytes": 551536,
+    "sha256": "618da5310e20d605c8c45bd9f25533c23ca62ca8821156b314b5518594ed5778"
+  },
+  "prizes/usagi.glb": {
+    "bytes": 503640,
+    "sha256": "8842f68e17065f22e5c5b31967d6f637551ff84a6adca03e1d63038dc953e3e5"
+  },
+  "prizes/zealot.glb": {
+    "bytes": 583468,
+    "sha256": "ad1c29f58a2d561c46686f2e57ac003e76ea5a287bfd56b0be0828c54ba24324"
+  },
+  "prizes/zeratul.glb": {
+    "bytes": 569864,
+    "sha256": "818024c413108adf6a3e8974539a42c71c8189c959ca2fca3d0af10251cf36f0"
+  }
+}
