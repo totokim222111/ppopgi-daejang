@@ -67,6 +67,12 @@ try{
  assert.equal(await p.locator('#toast').isVisible(),false)
  await tap('#drop')
  assert.equal(await p.locator('#refill').isDisabled(),true)
+ assert.equal(await p.locator('#drop span').textContent(),'뽑기')
+ assert.equal(await p.locator('#cash').textContent(),'0원')
+ assert.equal(await p.locator('#timer').isVisible(),true)
+ // Use the timeout here, including a real countdown on the deployed sites.
+ await advance(20)
+ await p.waitForSelector('#drop:disabled',{timeout:30000})
  await advance(11)
  await p.waitForSelector('#retry',{timeout:50000})
  await tap('#retry');await p.waitForSelector('[data-screen=hall]')

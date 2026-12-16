@@ -1,6 +1,6 @@
 // Quick looks for iteration. Runs headless Chrome through the Windows isolation launcher.
 // node qa/peek.mjs <outDir> <id> aim                 one frame of the cabinet before a play
-// node qa/peek.mjs <outDir> <id> strip [gap] [n] [mode] [from]   a frame every `gap` s through a play (film strip)
+// node qa/peek.mjs <outDir> <id> strip [gap] [n] [from]   a frame every `gap` s through a play (film strip)
 // node qa/peek.mjs <outDir> <id> stick [gap] [n]     frames while the stick is held right for 0.8 s and released
 // env MOBILE=1 for 390×844, ZOOM=1/ANGLE=1 to press those buttons first, URL to point at another server.
 import {spawn} from 'node:child_process'
@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 if(process.platform==='win32'&&!spawn[Symbol.for('codex.isolatedChromium')])throw Error('Isolated input session unavailable')
 const {chromium}=await import('playwright-core')
-const [,,dir='qa/peek',idArg='1',what='aim',gapArg='.1',nArg='40',modeArg='0',fromArg='0']=process.argv
+const [,,dir='qa/peek',idArg='1',what='aim',gapArg='.1',nArg='40',fromArg='0']=process.argv
 const out=path.resolve(dir),id=+idArg,gap=+gapArg,n=+nArg,mobile=!!process.env.MOBILE
 await mkdir(out,{recursive:true})
 const profile=await mkdtemp(path.join(tmpdir(),'ppopgi-peek-')),errors=[]
@@ -32,12 +32,15 @@ try{
   await step(1)
  }
  const tag='c'+id+'-'
+ if(what!=='aim'){
+  await p.evaluate(()=>document.querySelector('#drop').click())
+  await step(.4)
+ }
  if(what==='aim')await shot(tag+'aim')
  else if(what==='stick'){
   await p.keyboard.down('ArrowRight')
   for(let i=0;i<n;i++){if(Math.abs(i*gap-(+process.env.HOLD||.8))<gap/2)await p.keyboard.up('ArrowRight');await step(gap);await shot(tag+'stick-'+String(i).padStart(3,'0'))}
  }else{
-  await p.evaluate(m=>{document.querySelectorAll('#modes button')[m]?.click()},+modeArg)
   // NUDGE=Right:.3,Down:.2 steers with the stick first, as a player does: nobody drops from dead centre over a prize.
   for(const part of (process.env.NUDGE||'').split(',').filter(Boolean)){const [k,t]=part.split(':');await p.keyboard.down('Arrow'+k);await step(+t);await p.keyboard.up('Arrow'+k)}
   if(process.env.NUDGE)await step(1.2)

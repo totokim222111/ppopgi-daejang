@@ -12,10 +12,6 @@ const paths={
  bag:'<path d="M5 8h14l2 13H3Zm3 1V6a4 4 0 1 1 8 0v3"/><path d="M9 14q3 4 6 0"/>',
  cam:'<path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="3.7"/>',
  zoom:'<circle cx="10" cy="10" r="7"/><path d="m16 16 6 6M10 7v6m-3-3h6"/>',
- grab:'<path d="M12 2v5M8 7h8M9 7l-6 7 4 7m8-14 6 7-4 7M12 7v9"/>',
- drag:'<path d="m9 8-6 6 6 6M3 14h10q8 0 8-9"/>',
- hit:'<path d="M12 2v13m-6-6 6 6 6-6M4 15l-2-2m18 2 2-2M2 21h20"/>',
- swing:'<path d="M3 17q0-13 18-11m-6-4 6 4-5 6M5 21q3-7 9-7"/>'
 }
 export function icon(k){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[k]+'</svg>'}
 for(let i of document.querySelectorAll('[data-icon]'))i.innerHTML=icon(i.dataset.icon)

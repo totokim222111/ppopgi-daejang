@@ -76,8 +76,6 @@ function rig(id,unit){
   // Minimum top release stroke in full plunger travel. Allow less on boxes and oversized plush.
   relief:[.215,.26,.105,.205,.105,.22][id]}
 }
-export const actions=['집기','끌기','치기','후리기']
-export const advice=['중앙을 맞추고 들어 올리세요. 이동 중에 놓으면 탑을 쌓을 수 있어요.','낮게 걸어 출구 쪽으로 당겨요. 바닥에 깔린 인형에 유리해요.','높은 곳에 걸린 인형을 출구 쪽으로 밀어 넘어뜨려요.','집게를 흔들어 멀리 날려요. 가벼운 인형일수록 잘 날아가요.']
 export const W=2.18,D=1.69,gateX=-.93,gateZ=.46,goal={x:-1.56,z:1.08}
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 export const lerp=(a,b,t)=>a+(b-a)*t

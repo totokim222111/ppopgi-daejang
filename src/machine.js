@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {group,box,rod,cyl,mesh,paint,steel as clean,lit,milky as cream,black as pitch,panel,halo,light,canvas,print,images,V,PI,pointFrom,reduced,lite} from './stage.js'
+import {group,box,rod,cyl,mesh,paint,steel as clean,lit,milky as cream,black as pitch,panel,halo,light,canvas,print,images,PI,reduced,lite} from './stage.js'
 import {clamp,REST,W,D,goal,gateX,gateZ,smooth,lerp,rng,pads,hull,fingerPoint,headPoint} from './sim.js'
 import {Plush,Bedding} from './toys.js'
 import {Dents} from './dents.js'
@@ -140,18 +140,6 @@ export class Cabinet{
   this.frame=0
   this.tick(0)
   return next
- }
- aimAt(e){
-  const b=this.board
-  if(b.phase!=='aim'&&b.phase!=='carry')return
-  const ray=pointFrom(e,this.camera)
-  const hit=ray.intersectObjects([...this.items.values()].filter(p=>!p.b.out&&p.b!==b.held).map(p=>p.body),false)[0]
-  if(hit){
-   const p=hit.object.userData.toy;b.aim(p.x,p.z)
-  }else{
-   const v=ray.ray.intersectPlane(new T.Plane(new V(0,1,0),0),new V())
-   if(v)b.aim(v.x,v.z)
-  }
  }
  tick(dt){
   const b=this.board,c=b.claw,m=b.m,cam=this.camera

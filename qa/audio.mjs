@@ -24,17 +24,21 @@ try{
  const result=await p.evaluate(()=>{
   const b=__qaHook.b,corners=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]]
   const opening=sounds.splice(0)
+  document.querySelector('#drop').click()
+  __qaHook.step(.4)
+  const credit=sounds.splice(0)
   for(let i=0;i<2400;i++)b.update(1/120,...corners[Math.floor(i/150)%8])
   const travel=sounds.splice(0)
   document.querySelector('#drop').click()
   __qaHook.step(12)
   const drop=sounds.splice(0)
   document.querySelector('#sound').click()
-  return {opening,travel,drop,src:new URL(music.currentSrc).pathname,loop:music.loop,muted:music.paused}
+  return {opening,credit,travel,drop,src:new URL(music.currentSrc).pathname,loop:music.loop,muted:music.paused}
  })
  console.log(result)
  assert.ok(result.travel.some(n=>n===193||n===340))
- assert.ok(result.drop.includes(720)&&result.drop.includes(297)&&result.drop.includes(260))
+ assert.ok(result.credit.includes(720))
+ assert.ok(!result.drop.includes(720)&&result.drop.includes(297)&&result.drop.includes(260))
  assert.equal(result.src,'/sound/window-yue2.mp3')
  assert.ok(result.loop&&result.muted)
 }finally{await browser.close()}

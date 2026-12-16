@@ -49,6 +49,8 @@ for(const mobile of [false,true]){
     await p.evaluate(()=>document.querySelector('#angle').click());await step(.2)
    }
    await p.evaluate(()=>document.querySelector('#drop').click())
+   await step(.4)
+   await p.evaluate(()=>document.querySelector('#drop').click())
    const want={lower:.5,close:.6,lift:.55,carry:.6},seen={}
    let last='',since=0
    for(let t=0;t<14;t+=.05){

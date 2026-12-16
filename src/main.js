@@ -2,7 +2,7 @@ import {budgets,canResume,readBest,saveBest} from './records.js'
 import {albumSheet} from './album.js'
 import {collect,portrait,upgradeSave} from './catalog.js'
 import {icon} from './icons.js'
-import {Board,machines,newGame,money,net,step,advice,actions,clamp} from './sim.js'
+import {Board,machines,newGame,money,net,step,clamp} from './sim.js'
 import {audio,toggle,on,tone,servo,jingle,clack,glass,coin} from './sound.js'
 import {Screen,artwork} from './stage.js'
 import {loadCast} from './cast.js'
@@ -28,8 +28,13 @@ try{
   best[data.start]=saveBest(localStorage,data)
  }else if(data?.collection)collection=data.collection
 }catch{canSave=false}
-let screen,hall,board,cab,playing=false,worldReady,mode=0,g,freeze=false,toastTime=0,gameTime=0,acc=0,lastFrame=0,look=null,ptr=null,stickX=0,stickZ=0,near=null,previousFocus,spentTime=0
+let screen,hall,board,cab,playing=false,worldReady,g,freeze=false,toastTime=0,gameTime=0,acc=0,lastFrame=0,look=null,ptr=null,stickX=0,stickZ=0,near=null,previousFocus,spentTime=0
 const keys=new Set()
+const timer=$('#timer'),seconds=$('#seconds'),aimSeconds=20
+let dropAt=null
+// Use elapsed time, independent of rendering speed and the capped physics step.
+function nowMs(){return import.meta.env.DEV&&freeze?Math.round(gameTime*1000):performance.now()}
+function ready(){return board?.phase==='aim'&&dropAt===null}
 function saveNow(){
  if(!g)return
  best[g.start]=Math.max(0,best[g.start]??0,net(g))
@@ -45,7 +50,6 @@ function clearInput(){
  servo(0)
 }
 function toast(str,seconds=1.65){
-
  $('#toast').textContent=str;$('#toast').hidden=!str;toastTime=seconds
 }
 function showDialog(title,inner,isAlbum=false){
@@ -61,7 +65,7 @@ function hide(){
  clearInput()
 }
 album.onclick=()=>{
- if(!loading.hidden||dialog.open||(board&&board.phase!=='aim'))return
+ if(!loading.hidden||dialog.open||(board&&!ready()))return
  showDialog('인형 도감','',true)
  albumSheet(sheet,collection,board?.m.cost??500)
 }
@@ -120,10 +124,9 @@ function help(){
  showDialog('게임 방법',
  '<p>인형을 모아 보세요. 가방에 있는 인형을 팔면 다시 도전할 수 있어요. 게임 속 원화는 실제 돈으로 바꿀 수 없어요.</p>'+
  '<h3>뽑기방</h3><p>기계를 누르면 그 앞으로 걸어가요. 조이스틱으로 직접 걸어간 뒤 입장할 수도 있어요. '+(keyboard?'WASD 또는 방향키로 이동하고 E로 입장해요.':'')+'</p>'+
- '<h3>집게 맞추기</h3><p>원하는 인형을 누르고 조이스틱으로 집게 위치를 맞춘 뒤 뽑기를 누르세요. 화면을 끌면 시점이 바뀌고 카메라 버튼을 누르면 위에서 볼 수 있어요. '+(keyboard?'숫자 1~4로 기술을 고르고 스페이스바로 뽑아요. C로 시점을 바꿔요.':'')+'</p>'+
- '<h3>인형 채우기</h3><p>인형이 줄면 자동으로 조금씩 채워져요. 집게가 멈춰 있을 때 인형 채우기를 누르면 이 기계만 무료로 가득 채우고 위치를 섞어요.</p>'+
- '<h3>운반과 놓기</h3><p>인형이 올라가면 자동으로 출구로 옮겨요. 운반 중 조이스틱을 움직이면 3.6초까지 직접 옮길 수 있어요. 놓기 버튼으로 출구 옆에 탑을 쌓아 보세요.</p>'+
- actions.map((s,i)=>'<h3>'+s+'</h3><p>'+advice[i]+'</p>').join('')+
+ '<h3>동전 넣기</h3><p>동전을 넣으면 한 판 요금이 빠져나가고 '+aimSeconds+'초가 시작돼요. 조이스틱으로 집게를 움직이세요. '+(keyboard?'방향키나 WASD로 움직이고, 스페이스바로 동전을 넣거나 뽑을 수 있어요.':'')+'</p>'+
+ '<h3>뽑기</h3><p>뽑기를 누르거나 시간이 끝나면 그 자리에서 집게가 내려가요. 집게가 출구까지 자동으로 이동해 인형을 놓아요. 화면을 끌면 옆에서, 카메라 버튼을 누르면 위에서 볼 수 있어요.</p>'+
+ '<h3>인형 채우기</h3><p>인형이 줄면 자동으로 조금씩 채워져요. 동전을 넣기 전에 인형 채우기를 누르면 이 기계만 무료로 가득 채우고 위치를 섞어요.</p>'+
  '<h3>인형 도감</h3><p>500원 키링 15종과 1,000원 인형 18종을 모아요. 랜덤박스도 1,000원 도감에 기록돼요. 판매하거나 새로 시작해도 도감에 남아요. '+(keyboard?'G로 도감, B로 가방을 열어요.':'')+'</p>'+
  '<h3>저장</h3><p>한 판이 끝날 때마다 이 브라우저에 자동 저장해요. 도중에 닫으면 이미 사용한 금액은 돌아오지 않아요.</p>'+
  '<button class="primary" id="ok">확인</button>')
@@ -169,22 +172,17 @@ function end(){
   startGame()
  }
 }
-function modeSet(i,feedback=true){
- if(!board||board.phase!=='aim')return
- mode=i
- $$('#modes button').forEach((v,n)=>v.setAttribute('aria-pressed',i===n))
- if(feedback)tone()
-}
-$$('#modes button').forEach((b,i)=>b.onclick=()=>modeSet(i))
 function controls(){
- let idle=board.phase==='aim',held=board.held!=null
- const empty=idle&&!board.toys.length
- refill.disabled=!idle
- drop.disabled=!idle&&!held
- drop.querySelector('span').textContent=empty?'채우기':held?'놓기':idle?'뽑기':'작동 중'
- drop.querySelector('small').textContent=empty?'무료':idle?money(board.m.cost):held?'지금!':''
- $('#back').disabled=bag.disabled=album.disabled=!idle
- for(let v of $$('#modes button'))v.disabled=!idle
+ const idle=ready(),aiming=dropAt!==null,empty=idle&&!board.toys.length
+ refill.disabled=$('#back').disabled=bag.disabled=album.disabled=$('#help').disabled=!idle
+ stick.setAttribute('aria-disabled',!aiming)
+ timer.hidden=!aiming
+ drop.disabled=!idle&&!aiming
+ drop.dataset.state=empty?'empty':idle?'coin':aiming?'aim':'busy'
+ drop.querySelector('span').textContent=empty?'채우기':idle?'동전 넣기':aiming?'뽑기':'작동 중'
+ const cost=drop.querySelector('small')
+ cost.hidden=!idle
+ cost.textContent=empty?'무료':idle?money(board.m.cost):''
 }
 function event(f,b){
  if(f==='knock'){glass(b.rap,b.rapX);return}
@@ -200,12 +198,11 @@ function event(f,b){
   else jingle(false)
  }else if(f==='close'||f==='impact')clack()
  else if(f==='home')clack(true)
- else if(f==='seek'){coin();toast('')}
  else if(f==='loose')tone(438,.18,116,.34)
  controls()
 }
 function restock(){
- if(!board||board.phase!=='aim'||!loading.hidden||dialog.open)return
+ if(!ready()||!loading.hidden||dialog.open)return
  clearInput()
  board=cab.restock()
  acc=0;lastFrame=0
@@ -213,16 +210,34 @@ function restock(){
  tone(330,.17,494,.23)
 }
 refill.onclick=()=>{
- if(!board||board.phase!=='aim'||!loading.hidden||dialog.open)return
+ if(!ready()||!loading.hidden||dialog.open)return
  if(!board.toys.length)return restock()
  showDialog('인형 채우기','<p class="center">이 기계만 다시 채워요.<br>쌓아 둔 인형 탑은 사라져요.</p>'+
   '<button id="confirm-refill" class="primary">무료로 채우기</button><button id="cancel-refill">그대로 두기</button>')
  $('#confirm-refill').onclick=()=>{hide();restock()}
  $('#cancel-refill').onclick=hide
 }
+function descend(){
+ if(dropAt===null)return
+ dropAt=null
+ clearInput()
+ board.drop(0,g.seed)
+}
+function countdown(){
+ const left=Math.ceil((dropAt-nowMs())/1000)
+ if(left<=0)return descend()
+ if(seconds.textContent!==String(left)){
+  seconds.textContent=left
+  timer.classList.toggle('urgent',left<=5)
+ }
+}
 function act(){
- if(!board||dialog.open||!loading.hidden)return
- if(board.phase!=='aim'){board.release();return}
+ if(board?.phase!=='aim'||dialog.open||!loading.hidden)return
+ if(dropAt!==null){
+  // Ignore the second click of a double-click on the coin button.
+  if(nowMs()>=dropAt-aimSeconds*1000+300)descend()
+  return
+ }
  if(!board.toys.length)return restock()
  if(g.cash<board.m.cost){
   if(g.bag.length)inventory()
@@ -231,7 +246,9 @@ function act(){
   return
  }
  g.cash-=board.m.cost;g.plays++
- saveNow();account();board.drop(mode,g.seed)
+ clearInput()
+ dropAt=nowMs()+aimSeconds*1000
+ saveNow();account();toast('');coin();countdown();controls()
 }
 drop.onclick=act
 $('#angle').onclick=()=>{
@@ -261,7 +278,7 @@ async function startGame(){
   if(!worldReady)worldReady=init()
   await worldReady
   g=canResume(save)?save:newGame(budget);g.collection=collection
-  acc=0;spentTime=0;mode=0;lastFrame=0
+  acc=0;spentTime=0;lastFrame=0
   hall.preview(g.seed,g.boards)
   playing=true;title.hidden=true;hud.hidden=false
   goHall()
@@ -278,7 +295,9 @@ function goHall(){
  clearInput()
  if(cab)cab.dispose()
  if(board)hall.stock(board.m.id,board.toys.filter(t=>!t.out))
- board=null;cab=null;near=null;hall.path=null
+ board=null;cab=null;near=null;hall.path=null;dropAt=null
+ stick.removeAttribute('aria-disabled')
+ $('#help').disabled=false
  document.body.dataset.screen='hall'
  $('#back').ariaLabel='시작 화면';$('#back').disabled=bag.disabled=album.disabled=false
  toast('')
@@ -304,7 +323,7 @@ async function enterCab(m){
   $('#angle').setAttribute('aria-pressed',false);$('#zoom').setAttribute('aria-pressed',false)
   $('#angle').ariaLabel='위에서 보기';$('#zoom').ariaLabel='확대'
   $('#back').ariaLabel='뽑기방으로'
-  modeSet(0,false);controls();saveNow();toast('');busy()
+  controls();saveNow();toast('');busy()
  }catch(err){error(err)}
 }
 enter.onclick=()=>{if(near){hall.path={...hall.list[near.id].dest,m:near};tone()}}
@@ -313,7 +332,7 @@ function goTitle(){
 }
 function back(){
  if(!playing||!loading.hidden)return
- if(board){if(board.phase==='aim'){saveNow();goHall()}else toast('집게가 돌아올 때까지 기다려 주세요.')}
+ if(board){if(ready()){saveNow();goHall()}}
  else goTitle()
 }
 $('#back').onclick=back
@@ -343,7 +362,7 @@ function joystick(e){
  const d=Math.max(r.width*.35,Math.hypot(x,y));stickX=x/d;stickZ=y/d
  $('#knob').style.transform='translate('+stickX*r.width*.28+'px,'+stickZ*r.width*.28+'px)'
 }
-stick.onpointerdown=e=>{if(ptr!=null)return;ptr=e.pointerId;stick.setPointerCapture(ptr);joystick(e)}
+stick.onpointerdown=e=>{if(ptr!=null||(board&&dropAt===null))return;ptr=e.pointerId;stick.setPointerCapture(ptr);joystick(e)}
 stick.onpointermove=e=>{if(e.pointerId===ptr)joystick(e)}
 stick.onlostpointercapture=stick.onpointercancel=e=>{if(e.pointerId===ptr){ptr=null;stickX=stickZ=0;$('#knob').style.transform=''}}
 game.onpointerdown=e=>{
@@ -359,11 +378,11 @@ game.onpointermove=e=>{
   cab.yaw=clamp(look.yaw-dx/innerWidth*1.65,-.89,.89)
   cab.pitch=clamp(look.tilt+dy/innerHeight*1.52,-.26,.68)
  }
- game.style.cursor=look.drag?'grabbing':'crosshair'
+ game.style.cursor=look.drag?'grabbing':cab?'grab':'pointer'
 }
 game.onpointerup=e=>{
  if(look?.id!==e.pointerId)return
- if(!look.drag){if(board)cab.aimAt(e);else hall.tap(e)}
+ if(!look.drag&&!board)hall.tap(e)
  look=null;game.style.cursor=''
 }
 game.onpointercancel=()=>look=null
@@ -376,7 +395,8 @@ window.addEventListener('keydown',e=>{
   if(k==='Enter'&&document.activeElement===document.body)startGame()
   return
  }
- if(k==='Enter'&&document.activeElement?.matches('button:focus-visible'))return
+ if(k==='Enter'&&document.activeElement?.matches('button:focus-visible')&&document.activeElement!==drop)return
+ if(board&&k==='Enter')e.preventDefault()
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
  keys.add(k)
  if(e.repeat)return
@@ -384,7 +404,6 @@ window.addEventListener('keydown',e=>{
  if(board){
   if(k==='Space'||k==='Enter')act()
   if(k==='KeyC')$('#angle').click()
-  if(/^Digit[1-4]$/.test(k))modeSet(+k[5]-1)
  }else if(['KeyE','Space','Enter'].includes(k))enter.click()
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
@@ -402,6 +421,9 @@ function tick(dt){
  let z=stickZ+axis('KeyS','ArrowDown')-axis('KeyW','ArrowUp')
  let mag=Math.max(1,Math.hypot(x,z));x/=mag;z/=mag
  if(board){
+  if(dropAt!==null)countdown()
+  // Steering stops at the drop. The cabinet handles lift, travel and release.
+  if(dropAt===null)x=z=0
   acc+=dt
   while(acc>=step){
    const cr=Math.cos(cab.yaw),sn=Math.sin(cab.yaw)
