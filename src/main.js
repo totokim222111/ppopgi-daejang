@@ -3,11 +3,11 @@ import {albumSheet} from './album.js'
 import {collect,portrait,upgradeSave} from './catalog.js'
 import {icon} from './icons.js'
 import {Board,machines,newGame,money,net,step,clamp} from './sim.js'
-import {audio,toggle,on,tone,servo,jingle,clack,glass,coin} from './sound.js'
-import {Screen,artwork} from './stage.js'
+import {audio,toggle,on,tone,servo,jingle,clack,glass,coin,cabinetSound} from './sound.js'
+import {Screen,artwork,compact} from './stage.js'
 import {loadCast} from './cast.js'
 import {Hall} from './hall.js'
-import {loadToys} from './toys.js'
+import {loadToys,releaseToys} from './toys.js'
 import {Cabinet} from './machine.js'
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
@@ -186,6 +186,9 @@ function controls(){
 }
 function event(f,b){
  if(f==='knock'){glass(b.rap,b.rapX);return}
+ if(f==='lower'||f==='lift')cabinetSound(f)
+ else if(f==='seek'||f==='close'||f==='carry'||f==='home')cabinetSound('quiet')
+ else if(f==='done')cabinetSound(null)
  if(f==='win'){
   const w=b.wins.at(-1)
   w.milestone=collect(collection,w);g.bag.push(w);g.won++;account()
@@ -270,6 +273,7 @@ async function init(){
  const pic=artwork()
  await Promise.all([pic,loadCast(),document.fonts.load('24px Jua','뽑기대장 123')])
  screen=new Screen(game);hall=new Hall()
+ if(compact)await screen.prepare(hall)
 }
 async function startGame(){
  if(!loading.hidden)return
@@ -282,7 +286,7 @@ async function startGame(){
   hall.preview(g.seed,g.boards)
   playing=true;title.hidden=true;hud.hidden=false
   goHall()
-  loadToys(near).catch(()=>{})
+  if(!compact)loadToys(near).catch(()=>{})
   account();saveNow();busy()
   if(!canSave)toast('이 브라우저에서는 자동 저장이 지원되지 않아요.',3)
   else if(credit){toast('이전 인형 판매금 '+money(credit)+'이 입금됐어요',4);credit=0}
@@ -292,8 +296,10 @@ async function startGame(){
 }
 start.onclick=startGame
 function goHall(){
+ cabinetSound(null)
  clearInput()
  if(cab)cab.dispose()
+ releaseToys()
  if(board)hall.stock(board.m.id,board.toys.filter(t=>!t.out))
  board=null;cab=null;near=null;hall.path=null;dropAt=null
  stick.removeAttribute('aria-disabled')
@@ -317,14 +323,17 @@ async function enterCab(m){
  busy('인형 채우는 중')
  try{
   await loadToys(m);hall.path=null
-  board=new Board(m,g.seed,g.boards[m.id],event)
+  board=hall.takePreview(m.id)??new Board(m,g.seed,g.boards[m.id],event)
+  board.emit=event
+  if(compact)await new Promise(requestAnimationFrame)
   cab=new Cabinet(board);cab.tick(.016)
+  if(compact)await screen.prepare(cab)
   document.body.dataset.screen='machine'
   $('#angle').setAttribute('aria-pressed',false);$('#zoom').setAttribute('aria-pressed',false)
   $('#angle').ariaLabel='위에서 보기';$('#zoom').ariaLabel='확대'
   $('#back').ariaLabel='뽑기방으로'
   controls();saveNow();toast('');busy()
- }catch(err){error(err)}
+ }catch(err){goHall();error(err)}
 }
 enter.onclick=()=>{if(near){hall.path={...hall.list[near.id].dest,m:near};tone()}}
 function goTitle(){
@@ -464,7 +473,7 @@ if(import.meta.env.DEV){
    if(id!==-1)await enterCab(machines[id])
    toast('');this.step(.2)
   },
-  get stats(){return {cash:g?.cash,won:g?.won,bag:g?.bag.length,phase:board?.phase,detail:screen?.stats,pos:g?.pos,c:board?.claw,now:g?.plays}},
+  get stats(){return {cash:g?.cash,won:g?.won,bag:g?.bag.length,phase:board?.phase,detail:{...screen?.stats,mem:screen?.r.info.memory},pos:g?.pos,c:board?.claw,now:g?.plays}},
   get b(){return board},get view(){return cab||hall}
  }
 }

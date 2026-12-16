@@ -1,16 +1,43 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-import {group,shadow} from './stage.js'
+import {group,shadow,compact} from './stage.js'
 import {strides} from './strides.js'
 import {clamp} from './sim.js'
 
 export const roster=['gemhwang','chatjip','claude']
 const cast=new Map(),loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+// The hall remains resident behind a cabinet. Discard secondary surface maps
+// before decoding on Android, then downsample the color maps before GPU upload.
+if(compact)loader.register(parser=>({
+ name:'mobile-hall',
+ beforeRoot(){
+  for(const m of parser.json.materials){
+   delete m.normalTexture
+   if(m.pbrMetallicRoughness)delete m.pbrMetallicRoughness.metallicRoughnessTexture
+  }
+ }
+}))
+async function loadPerson(id){
+ if(cast.has(id))return
+ const {scene,animations}=await loader.loadAsync('/cast/'+id+'.glb')
+ if(compact&&typeof createImageBitmap==='function'){
+  const sources=new Set()
+  scene.traverse(o=>{if(o.material?.map)sources.add(o.material.map.source)})
+  for(const source of sources){
+   const img=source.data,scale=320/Math.max(img.width,img.height)
+   if(scale>=1)continue
+   try{
+    source.data=await createImageBitmap(img,{resizeWidth:Math.round(img.width*scale),resizeHeight:Math.round(img.height*scale),resizeQuality:'high',premultiplyAlpha:'none',colorSpaceConversion:'none'})
+    img.close?.()
+   }catch{/* Use the decoded original when resize is unsupported. */}
+  }
+ }
+ cast.set(id,{scene,animations})
+}
 export async function loadCast(){
- await Promise.all(roster.map(async id=>{
-  if(!cast.has(id))cast.set(id,await loader.loadAsync('/cast/'+id+'.glb'))
- }))
+ if(compact){for(const id of roster)await loadPerson(id)}
+ else await Promise.all(roster.map(loadPerson))
 }
 
 // Each character has a single hall instance. Motion clips use their own skeleton and rest pose.

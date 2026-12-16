@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {pivotAngle,firstFinger,pads,hull,TOP,HEAD,lug as cordLug} from './sim.js'
-import {PI,tau,group,paint,lit,place,box,mesh,rod,cyl,ring,wire,steel,black,V} from './stage.js'
+import {PI,tau,group,paint,lit,place,box,mesh,rod,cyl,ring,wire,steel,black,V,compact} from './stage.js'
 
 // Rolled steel strip sweeping through the three mechanical pivots.
 function jawBlank(){
@@ -26,7 +26,7 @@ const chrome=paint(0xe7e8f0,.154,.98,{side:T.DoubleSide}),rubber=paint(0x18131b,
 // hairline scratches along the strip, dull patches where plush and hands have rubbed the polish away, grease that
 // has crept out of the pins and gone dark, and grey dust in the rubber. `worn` is the machine's condition (0 to 1).
 const brushed=paint(0xc5c6cc,.243,.955),worn={value:.5}
-for(const m of [brushed,chrome,rubber]){
+if(!compact)for(const m of [brushed,chrome,rubber]){
  const soft=m===rubber
  m.customProgramCacheKey=()=>'milled3'+(soft?'-rubber':'')
  m.onBeforeCompile=shader=>{

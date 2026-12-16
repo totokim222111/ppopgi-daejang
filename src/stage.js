@@ -2,6 +2,10 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {catalog} from './catalog.js'
 import {rng} from './sim.js'
+// Chrome's desktop-site mode on Android tablets can report Linux and a fine pointer.
+export const compact=typeof navigator!=='undefined'&&(
+ /Android/i.test(navigator.userAgent)||navigator.userAgentData?.platform==='Android'||
+ (navigator.maxTouchPoints>0&&/Linux/i.test(navigator.platform)))
 export const {PI}=Math, tau=PI*2,V=T.Vector3
 export const paint=(color,roughness=.47,metalness=0,props={})=>new T.MeshStandardMaterial({color,roughness,metalness,...props})
 export const lit=(color,p=1,props={})=>new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(p),...props})
@@ -16,15 +20,15 @@ export function mesh(g,geo,material,...p){
 const cache=new Map()
 function geo(name,f){if(!cache.has(name))cache.set(name,f());return cache.get(name)}
 export function box(g,m,x,y,z,w,h,d,r=0){
- const shape=geo('B'+[w,h,d,r],()=>r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d))
+ const shape=geo('B'+[w,h,d,r],()=>r?new RoundedBoxGeometry(w,h,d,compact?1:2,r):new T.BoxGeometry(w,h,d))
  return mesh(g,shape,m,x,y,z)
 }
 export function ball(g,m,x,y,z,w,h,d){
- let o=mesh(g,geo('S',()=>new T.SphereGeometry(1,24,16)),m,x,y,z)
+ let o=mesh(g,geo('S',()=>new T.SphereGeometry(1,compact?16:24,compact?10:16)),m,x,y,z)
  o.scale.set(w,h,d);return o
 }
 export function cyl(g,m,x,y,z,r,h,r2=r){
- return mesh(g,geo('C'+[r,h,r2],()=>new T.CylinderGeometry(r,r2,h,40)),m,x,y,z)
+ return mesh(g,geo('C'+[r,h,r2],()=>new T.CylinderGeometry(r,r2,h,compact?20:40)),m,x,y,z)
 }
 export function rod(g,m,a,b,r){
  const from=new V(...a),to=new V(...b),delta=to.clone().sub(from),mid=from.lerp(to,.5)
@@ -37,7 +41,7 @@ export function wire(g,m,points,r,n=30){
  return mesh(g,new T.TubeGeometry(path,n,r,8,false),m)
 }
 export function ring(g,m,x,y,z,r,s){
- return mesh(g,geo('R'+[r,s],()=>new T.TorusGeometry(r,s,10,48)),m,x,y,z)
+ return mesh(g,geo('R'+[r,s],()=>new T.TorusGeometry(r,s,compact?6:10,compact?24:48)),m,x,y,z)
 }
 export function panel(g,m,x,y,z,w,h){
  const p=mesh(g,geo('p',()=>new T.PlaneGeometry(1,1)),m,x,y,z);p.scale.set(w,h,1);p.castShadow=false;return p
@@ -53,7 +57,7 @@ export function print(c,t,x,y,size,color,stroke=0){
  if(stroke){c.strokeStyle='#142034';c.lineWidth=stroke;c.strokeText(t,x,y)}
  c.fillText(t,x,y)
 }
-const spots=typeof document==='undefined'?null:canvas(256,256,c=>{
+export const spots=typeof document==='undefined'?null:canvas(256,256,c=>{
  let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'#fff');g.addColorStop(.35,'#ffffff8b');g.addColorStop(1,'#ffffff00')
  c.fillStyle=g;c.fillRect(0,0,256,256)
 })
@@ -88,20 +92,22 @@ export function environment(renderer){
   let m=lit(0xffffff,.72,{map:tex,side:T.DoubleSide})
   for(let z of [-4.4,4.4])panel(room,m,0,0,z,14,8)
  }
- const e=pm.fromScene(room,.015, .1,15).texture
+ const e=pm.fromScene(room,.015,.1,15,{size:compact?64:256}).texture
  pm.dispose()
+ room.traverse(o=>{o.material?.map?.dispose();o.material?.dispose()})
  return e
 }
 export const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
-export const lite=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches || navigator.hardwareConcurrency<5
+export const lite=compact||typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches || globalThis.navigator?.hardwareConcurrency<5
 export const rando=rng(619)
 export class Screen{
  constructor(el){
   const r=this.r=new T.WebGLRenderer({canvas:el,alpha:false,antialias:false,powerPreference:'high-performance'})
   r.toneMapping=T.NoToneMapping;r.outputColorSpace=T.LinearSRGBColorSpace
-  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
-  this.env=environment(r)
-  const hdr=!!r.extensions.get('EXT_color_buffer_float')
+  r.shadowMap.enabled=!compact;r.shadowMap.type=T.PCFSoftShadowMap
+  const floating=r.extensions.has('EXT_color_buffer_float')||r.extensions.has('EXT_color_buffer_half_float')
+  this.env=floating?environment(r):null
+  const hdr=floating&&!compact
   this.target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:hdr&&(!lite||devicePixelRatio<1.3&&innerWidth*innerHeight<520000)?Math.min(4,r.capabilities.maxSamples):0})
   this.ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   this.pass=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -127,15 +133,24 @@ export class Screen{
   this.scale=1;this.resize()
  }
  resize(){
-  this.r.setPixelRatio(Math.min(devicePixelRatio,lite?1.55:2,Math.sqrt((lite?850000:3150000)/(innerWidth*innerHeight)))*this.scale)
+  this.r.setPixelRatio(Math.min(devicePixelRatio,compact?1.35:lite?1.55:2,Math.sqrt((compact?600000:lite?850000:3150000)/(innerWidth*innerHeight)))*this.scale)
   this.r.setSize(innerWidth,innerHeight,false)
   const size=this.r.getDrawingBufferSize(new T.Vector2());this.target.setSize(size.x,size.y)
+ }
+ illuminate(scene){
+  if(!this.env||scene.environment)return
+  scene.environment=this.env
+  scene.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.envMap=this.env})
+ }
+ async prepare({scene,camera}){
+  this.illuminate(scene)
+  await this.r.compileAsync(scene,camera)
  }
  render(view){
   const {r,target,pass}=this
   const {scene,camera}=view
-  if(!scene.environment){scene.environment=this.env;scene.traverse(o=>{if(o.material?.isMeshStandardMaterial)o.material.envMap=this.env})}
-  view.reflect?.(r)
+  this.illuminate(scene)
+  if(!compact)view.reflect?.(r)
   r.setRenderTarget(target);r.render(scene,camera)
   this.stats={triangles:r.info.render.triangles,calls:r.info.render.calls}
   r.setRenderTarget(null);r.render(pass,this.ortho)
@@ -143,7 +158,7 @@ export class Screen{
 }
 export function light(scene,wide=false){
  let key=place(scene,new T.DirectionalLight(0xfff3e4,wide?1.54:1.65),2.2,5.8,3.9)
- key.castShadow=true;key.shadow.mapSize.setScalar(lite?1024:2048)
+ key.castShadow=!compact;key.shadow.mapSize.setScalar(lite?1024:2048)
  let size=wide?7:3.5
  Object.assign(key.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:20})
  key.shadow.normalBias=.0045;key.shadow.bias=-.00025;key.shadow.intensity=wide?.74:.52

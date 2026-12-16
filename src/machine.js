@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {group,box,rod,cyl,mesh,paint,steel as clean,lit,milky as cream,black as pitch,panel,halo,light,canvas,print,images,PI,reduced,lite} from './stage.js'
+import {group,box,rod,cyl,mesh,paint,steel as clean,lit,milky as cream,black as pitch,panel,halo,light,canvas,print,images,PI,reduced,lite,compact,spots} from './stage.js'
 import {clamp,REST,W,D,goal,gateX,gateZ,smooth,lerp,rng,pads,hull,fingerPoint,headPoint} from './sim.js'
 import {Plush,Bedding} from './toys.js'
 import {Dents} from './dents.js'
@@ -14,7 +14,7 @@ function booth(scene,m){
  const soft=canvas(512,512,(c,w,h)=>{
   let rand=rng(257)
   c.fillStyle=m.color;c.fillRect(0,0,w,h)
-  for(let i=0;i<24000;i++){c.fillStyle=rand()>.5?'#16284c22':'#fffbe029';c.fillRect(rand()*w,rand()*h,2,4)}
+  for(let i=0;i<(compact?3000:24000);i++){c.fillStyle=rand()>.5?'#16284c22':'#fffbe029';c.fillRect(rand()*w,rand()*h,2,4)}
   for(let j=0;j<6;j++)for(let i=0;i<6;i++){
    c.fillStyle='#ffffff73';c.beginPath();c.arc(i*w/6+34,j*h/6+28,10,0,PI*2);c.fill()
   }
@@ -58,7 +58,9 @@ function booth(scene,m){
  // Opposite cabinets appear in the smoked glass behind the playfield.
  const reflection=new T.Texture(images.reflect);reflection.colorSpace=T.SRGBColorSpace;reflection.needsUpdate=true
  scene.background=new T.Color(0x09182c)
- const rear=mirror(scene,0,2.03,-D-.068,6.62,4.61,{seed:m.id*7+2,glow:m.color,dirt:.5+wear})
+ const rear=compact
+  ?panel(scene,lit(0x96b6dc,.32,{map:reflection}),0,2.03,-D-.068,6.62,4.61)
+  :mirror(scene,0,2.03,-D-.068,6.62,4.61,{seed:m.id*7+2,glow:m.color,dirt:.5+wear})
  const far=panel(scene,lit(0xffffff,.65,{map:reflection}),0,2,-4.51,24,11)
  // What the mirror sees through the front glass: the arcade behind the player. Only the mirror's own lens draws it.
  const hallway=panel(scene,lit(0xffffff,.3,{map:reflection}),0,3.2,15,36,16.5)
@@ -102,7 +104,7 @@ function booth(scene,m){
  const front=pane(scene,0,2.02,D+.014,W*2+.1,4.1,0,{seed:m.id*13+5,glow:m.color})
  front.renderOrder=40
  // Side panes carry the same wear, a little less of it: fewer people lean there.
- const maps=grime(m.id*29+3,3.37,3.9,512)
+ const maps=compact?{map:front.material.uniforms.grime.value,scratch:front.material.uniforms.scratch.value}:grime(m.id*29+3,3.37,3.9,512)
  for(const s of [-1,1]){const side=pane(scene,s*(W+.002),1.94,0,3.37,3.9,-s*PI/2,{maps,dirt:.55,mirror:.7,open:1,glow:m.color});side.renderOrder=39}
  // The chute guard is acrylic: softer than glass, so every prize that slid over it left a mark.
  pane(scene,gateX+.022,m.wall/2,goal.z,1.225,m.wall,PI/2,{maps,dirt:1.5,mirror:.8,open:.6,glow:m.color}).renderOrder=38
@@ -130,7 +132,7 @@ export class Cabinet{
   this.camera=new T.PerspectiveCamera(40,1,.046,45)
   this.key=light(sc);this.board=b;this.frame=0
   this.booth=booth(sc,b.m);this.claw=new Claw(sc,b.m.scale,b.m)
-  this.items=new Map();this.bedding=new Bedding();this.dents=new Dents();this.yaw=0;this.pitch=0;this.view=0;this.close=0;this.zoom=0;this.arrive=1;this.debug=false
+  this.items=new Map();this.bedding=new Bedding();this.dents=compact?null:new Dents();this.yaw=0;this.pitch=0;this.view=0;this.close=0;this.zoom=0;this.arrive=1;this.debug=false
  }
  restock(){
   const next=this.board.restock()
@@ -151,7 +153,7 @@ export class Cabinet{
    this.items.get(t).tick(b,this.claw.tips,dt)
   }
   this.bedding.update(b,this.items,dt)
-  this.dents.update(b,this.items,dt)
+  this.dents?.update(b,this.items,dt)
   const p=b.pick({x:c.cx,z:c.cz},1.02)
   if(this.debug)this.probe(c,m);else if(this.pins)this.pins.visible=false
   this.claw.rail.visible=this.claw.cart.visible=this.claw.cable.visible=!this.view
@@ -241,9 +243,9 @@ export class Cabinet{
  dispose(){
   for(const p of this.items.values())p.dispose()
   const maps=new Set(),mats=new Set()
-  this.scene.traverse(o=>{if(o.shadow?.dispose)o.shadow.dispose();if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);const u=o.material.uniforms;if(u?.grime){u.grime.value.dispose();u.scratch.value.dispose()}}if(o.geometry?.isTubeGeometry||o.geometry?.type==='TubeGeometry')o.geometry.dispose()})
+  this.scene.traverse(o=>{if(o.shadow?.dispose)o.shadow.dispose();if(o.material){mats.add(o.material);if(o.material.map)maps.add(o.material.map);const u=o.material.uniforms;if(u?.grime){maps.add(u.grime.value);maps.add(u.scratch.value)}}if(o.geometry?.isTubeGeometry||o.geometry?.type==='TubeGeometry')o.geometry.dispose()})
   for(const mat of mats)if(![clean,cream,pitch].includes(mat))mat.dispose()
-  this.booth.rear.userData.target.dispose()
-  for(const map of maps)if(map.image===images.reflect||map.image?.height!==256)map.dispose()
+  this.booth.rear.userData.target?.dispose()
+  for(const map of maps)if(map!==spots)map.dispose()
  }
 }

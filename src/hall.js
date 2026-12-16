@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {machines,clamp,rng,lerp,smooth,Board,W,REST} from './sim.js'
-import {PI,tau,group,paint,lit,place,box,ball,rod,cyl,ring,wire,panel,halo,light,shadow,canvas,print,images,milky,steel,black,V,pointFrom,reduced,lite} from './stage.js'
+import {PI,tau,group,paint,lit,place,box,ball,rod,cyl,ring,wire,panel,halo,light,shadow,canvas,print,images,milky,steel,black,V,pointFrom,reduced,lite,compact} from './stage.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Static cabinet fittings share a draw call per material.
@@ -187,10 +187,10 @@ export class Hall{
   const floor=panel(g,paint('#d6e7ff',.25,.22,{map:tiles}),0,0,.22,15,15);floor.rotation.x=-PI/2
   this.floor=floor
   this.mirror=new T.PerspectiveCamera();this.projection=new T.Matrix4()
-  this.target=new T.WebGLRenderTarget(lite?512:768,lite?320:480,{type:T.UnsignedByteType})
+  this.target=compact?null:new T.WebGLRenderTarget(lite?512:768,lite?320:480,{type:T.UnsignedByteType})
   this.forward=new V()
   this.floor.material.customProgramCacheKey=()=>'polished-tile'
-  this.floor.material.onBeforeCompile=shader=>{
+  if(!compact)this.floor.material.onBeforeCompile=shader=>{
    shader.uniforms.mirrorTex={value:this.target.texture}
    shader.uniforms.floorVP={value:this.projection}
    shader.vertexShader='uniform mat4 floorVP; varying vec4 vMirror;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vMirror=floorVP*modelMatrix*vec4(transformed,1.);')
@@ -278,7 +278,9 @@ export class Hall{
    return guest
   })
   this.walk=rng(977)
-  this.art=canvas(COLS*256,COLS*256,c=>{
+  const tile=compact?128:256
+  this.art=canvas(COLS*tile,COLS*tile,c=>{
+   c.scale(tile/256,tile/256)
    KINDS.forEach((k,i)=>c.drawImage(images[k],i%COLS*256+6,Math.floor(i/COLS)*256+6,244,244))
   })
   this.mystery=canvas(256,256,c=>{
@@ -291,12 +293,18 @@ export class Hall{
  }
  // Start showing a game: each window is stocked from its saved board, or from the same seeded fill the
  // board will make, one cabinet a frame.
- preview(seed,saved){this.seed=seed;this.saved=saved;this.pending=machines.map(m=>m.id)}
+ preview(seed,saved){this.seed=seed;this.saved=saved;this.previewBoards=new Map();this.pending=machines.map(m=>m.id)}
  // The window shows the cabinet's real pile: every prize stands where the board has it, so the layout
  // picked from the aisle is the one found behind the glass.
+ // Reuse the exact simulation already settled for the window on Android.
+ takePreview(id){
+  const board=this.previewBoards.get(id)
+  this.previewBoards.delete(id)
+  return board
+ }
  stock(id,toys){
   const a=this.list[id],m=a.m
-  if(a.pile){a.pile.geometry.dispose();a.pile.removeFromParent()}
+  if(a.pile){a.pile.dispose?.();a.pile.geometry.dispose();a.pile.removeFromParent()}
   if(m.box){
    const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),a.wrap||=paint(m.color,.5,0,{map:this.mystery}),toys.length),o=new T.Object3D()
    toys.forEach((t,i)=>{
@@ -372,7 +380,11 @@ export class Hall{
  }
  tick(pos,dx,dz,dt,time,activate){
   const me=this.actor
-  if(this.pending.length){const id=this.pending.shift();this.stock(id,new Board(machines[id],this.seed,this.saved[id]).toys.filter(t=>!t.out))}
+  if(this.pending.length){
+   const id=this.pending.shift(),board=new Board(machines[id],this.seed,this.saved[id])
+   this.stock(id,board.toys.filter(t=>!t.out))
+   if(compact)this.previewBoards.set(id,board)
+  }
   if(dx||dz){this.path=null;this.slow=0}
   if(this.path){
    const a=this.path,dist=Math.hypot(a.x-pos.x,a.z-pos.z)

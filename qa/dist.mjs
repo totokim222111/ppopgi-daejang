@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import assert from 'node:assert/strict'
 const classic=process.argv.includes('--classic')
 const root=classic?'dist-classic':'dist'
-const models=classic?33:36
+const models=classic?66:69
 const entries=fs.readdirSync(root,{recursive:true})
 const files=entries.filter(f=>fs.statSync(path.join(root,f)).isFile())
 const records=JSON.parse(fs.readFileSync('models/game-manifest.json','utf8'))
@@ -27,11 +27,15 @@ for(const f of files){
  }
 }
 assert.equal(files.filter(f=>f.endsWith('.glb')).length,models)
-assert.equal(Object.keys(records).length,36)
+assert.equal(Object.keys(records).length,69)
 const entriesByPath=new Set(files.map(f=>f.split(path.sep).join('/')))
 for(const k of Object.keys(records)){
  if(classic&&k.startsWith('cast/')){assert.ok(!entriesByPath.has(k));continue}
  assert.ok(entriesByPath.has(k),k)
- if(k.startsWith('prizes/'))assert.ok(entriesByPath.has(k.replace('.glb','.webp')),k)
+ if(k.startsWith('prizes/')){
+  assert.ok(entriesByPath.has(k.replace('.glb','.webp')),k)
+  const small=k.replace('prizes/','compact/')
+  assert.ok(entriesByPath.has(small)&&records[small].bytes<records[k].bytes,small)
+ }
 }
 console.log(root,files.length,'files',total,'bytes,',models,'matching GLBs')

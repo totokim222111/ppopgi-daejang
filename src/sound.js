@@ -1,10 +1,14 @@
 let ac,master,motor,amp,recorded,glassIndex=0
 const samples=new Map()
+const cues={countdown:.17,lower:.25,lift:.25}
+// null = hall music. 'quiet' keeps the music paused between reel phases.
+let phase=null,active=null,enabled=false,started=0
 const music=new Audio('/sound/window-yue2.mp3');music.loop=true;music.volume=.16;music.preload='none'
 export let on=true
 try {on=localStorage.ppopgiMute!=='1'}catch{}
 export function toggle(){on=!on;try {localStorage.ppopgiMute=on?'0':'1'}catch{};audio()}
 export function audio(play=true){
+ enabled=play
  try{
   if(!ac&&on){
    ac=new AudioContext();master=ac.createGain();master.connect(ac.destination)
@@ -17,14 +21,44 @@ export function audio(play=true){
    }
    motor=ac.createOscillator();amp=ac.createGain();amp.gain.value=0
    motor.type='triangle';motor.connect(amp).connect(master);motor.start()
-   for(const name of ['glass1','glass2','glass3','servo','clack','release','coin'])loadSample(name)
+   for(const name of ['glass1','glass2','glass3','servo','clack','release','coin',...Object.keys(cues)])loadSample(name)
   }
   if(ac){master.gain.value=on&&play?.36:0;if(play&&on)ac.resume().catch(()=>{})}
-  if(!on||!play)music.pause();else if(music.paused)music.play().catch(()=>{})
+  syncSound()
  }catch{}
+}
+export function cabinetSound(next){
+ if(next===phase)return
+ phase=next
+ started=performance.now()
+ syncSound()
+}
+function syncSound(){
+ const audible=enabled&&on
+ if(!audible||phase!==null)music.pause()
+ else if(music.paused)music.play().catch(()=>{})
+ const buffer=audible&&samples.get(phase)
+ if(active&&active.src.buffer!==buffer){
+  const t=ac.currentTime
+  active.vol.gain.cancelScheduledValues(t)
+  active.vol.gain.setTargetAtTime(0,t,.007)
+  active.src.stop(t+.04)
+  active=null
+ }
+ if(!buffer||active)return
+ const src=ac.createBufferSource(),vol=ac.createGain()
+ src.buffer=buffer;src.loop=true
+ vol.gain.value=0
+ vol.gain.setTargetAtTime(cues[phase],ac.currentTime,.009)
+ src.connect(vol).connect(master)
+ src.start(0,((performance.now()-started)/1000)%buffer.duration)
+ active={src,vol}
 }
 export function servo(power,hz=106){
  if(!amp)return
+ // The recorded sweeps already contain the reel motor.
+ if(active&&phase!=='countdown')power=0
+ else if(phase==='countdown')power*=.62
  amp.gain.setTargetAtTime(power*(recorded?.34:.12),ac.currentTime,.055)
  if(recorded)recorded.playbackRate.setTargetAtTime(hz/141,ac.currentTime,.06)
  else motor.frequency.setTargetAtTime(hz,ac.currentTime,.052)
@@ -46,6 +80,7 @@ async function loadSample(name){
   if(!response.ok)return
   const buffer=await ac.decodeAudioData(await response.arrayBuffer())
   samples.set(name,buffer)
+  if(name===phase)syncSound()
   if(name==='servo'){
    recorded=ac.createBufferSource();recorded.buffer=buffer;recorded.loop=true
    recorded.connect(amp);recorded.start()
@@ -75,5 +110,6 @@ export function clack(open=false){
  if(!playSample(open?'release':'clack',open?.55:.79,open?1.32:1.14))tone(239,.136,64,.55,0,'triangle')
 }
 export function coin(){
+ cabinetSound('countdown')
  if(!playSample('coin',.88,1.14))tone(1240,.18,2100)
 }

@@ -14,3 +14,21 @@ coin.wav — Coins #1
 https://bigsoundbank.com/coins-1-s0193.html
 clack.wav, release.wav — Lock
 https://bigsoundbank.com/lock-s0191.html
+
+현장 녹음 발췌 · Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+countdown.wav · Kael Surfer
+인형뽑기 회오리치기와 끌어오기 스킬도전! 과연 뽑을수 있을것인가
+https://www.youtube.com/watch?v=PF7Us8v8qKw
+00:06.8–00:10.5 기계 멜로디를 음별로 분리하고 음높이, 속도, 잔향을 조정해 반복 편집했습니다.
+
+lower.wav, lift.wav · 인형뽑아보자 k-one
+[케이존] # 34. 천원으로 대형후드라이언 뽑기, 이거 실화임? 성공? In 건대.
+https://www.youtube.com/watch?v=qYM9kVIlfuQ
+01:12.1–01:12.6 전자음을 분리해 두 번씩 배치하고 상승 구간은 전자음을 역재생했습니다.
+
+lower.wav, lift.wav · 친절한남봉구
+남봉구, 신림역 인형뽑기_라이언 망했어...ㅠㅠ
+https://www.youtube.com/watch?v=s4jumODr1Ig
+00:14.1–00:15.4 하강 모터와 00:15.9–00:17.0 상승 모터를 각각 필터링하고 위 전자음과 섞었습니다.

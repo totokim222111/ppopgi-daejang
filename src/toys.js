@@ -3,13 +3,12 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshSurfaceSampler} from 'three/addons/math/MeshSurfaceSampler.js'
 import {rng,clamp} from './sim.js'
 import {proxies} from './proxies.js'
-import {lit,paint,mesh,box,ring,group,shadow,canvas,print,steel,lite,V} from './stage.js'
+import {lit,paint,mesh,box,ring,group,shadow,canvas,print,steel,lite,compact,V} from './stage.js'
 const library={},loader=new GLTFLoader()
 const pending=new Map()
-export function loadToys(machine){
- if(machine.box)return Promise.resolve()
- return Promise.all(machine.pool.map(k=>{
-  if(!pending.has(k))pending.set(k,loader.loadAsync('/prizes/'+k+'.glb').then(({scene})=>{
+function loadToy(k){
+  const dir=compact?'/compact/':'/prizes/'
+  if(!pending.has(k))pending.set(k,loader.loadAsync(dir+k+'.glb').then(({scene})=>{
    const parts=[],{center,size}=proxies[k]
    scene.traverse(o=>{
     if(!o.isMesh)return
@@ -23,7 +22,26 @@ export function loadToys(machine){
    library[k]={...body,veil:parts.find(p=>p.veil)}
   }).catch(err=>{pending.delete(k);throw err}))
   return pending.get(k)
- }))
+}
+export async function loadToys(machine){
+ if(machine.box)return
+ if(!compact)return Promise.all(machine.pool.map(loadToy))
+ // Limit simultaneous GLB parsing and let the loading overlay paint between batches.
+ for(let i=0;i<machine.pool.length;i+=2){
+  await new Promise(requestAnimationFrame)
+  const batch=await Promise.allSettled(machine.pool.slice(i,i+2).map(loadToy))
+  const failed=batch.find(r=>r.status==='rejected')
+  if(failed)throw failed.reason
+ }
+}
+export function releaseToys(){
+ if(!compact)return
+ for(const [k,lib] of Object.entries(library)){
+  lib.geo.dispose()
+  lib.veil?.geo.dispose()
+  delete library[k]
+ }
+ pending.clear()
 }
 function fibers(source,n){
  const sample=new MeshSurfaceSampler(new T.Mesh(source)).setRandomGenerator(rng(502)).build()
@@ -224,16 +242,23 @@ export class Plush{
    this.body=mystery(this.doll,i);this.body.userData.toy=t;return
   }
   let lib=this.lib=library[t.k]
-  const u=this.u={pressure:{value:0},radius:{value:t.r},jaw:{value:[0,1,2,3,4,5].map(()=>new T.Vector4())},adjacent:{value:Array.from({length:6},()=>new T.Vector4(20,20,20,0))}}
-  this.body=mesh(this.doll,lib.geo,fabric(lib.tex,u,false))
-  this.body.userData.toy=t
-  if(!lib.low)lib.low=fibers(lib.geo,lite?2100:6400)
-  this.hair=mesh(this.doll,lib.low,fabric(lib.tex,u,true))
-  this.hair.castShadow=false
-  if(lib.veil)this.veil=mesh(this.doll,lib.veil.geo,fabric(lib.veil.tex,u,false,true))
+  if(compact){
+   // Baked vertex colors keep the stitched faces without a second draw for pile.
+   this.body=mesh(this.doll,lib.geo,new T.MeshLambertMaterial({vertexColors:true}))
+   this.body.userData.toy=t
+   if(lib.veil)this.veil=mesh(this.doll,lib.veil.geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false}))
+  }else{
+   const u=this.u={pressure:{value:0},radius:{value:t.r},jaw:{value:[0,1,2,3,4,5].map(()=>new T.Vector4())},adjacent:{value:Array.from({length:6},()=>new T.Vector4(20,20,20,0))}}
+   this.body=mesh(this.doll,lib.geo,fabric(lib.tex,u,false))
+   this.body.userData.toy=t
+   if(!lib.low)lib.low=fibers(lib.geo,lite?2100:6400)
+   this.hair=mesh(this.doll,lib.low,fabric(lib.tex,u,true))
+   this.hair.castShadow=false
+   if(lib.veil)this.veil=mesh(this.doll,lib.veil.geo,fabric(lib.veil.tex,u,false,true))
+  }
   // The models include sewn hanging loops. Limited editions have a gold ring at the stitch.
   if(t.special){
-   const gold=paint(0xffac18,.26,.78)
+   const gold=this.gold=paint(0xffac18,.26,.78)
    ring(this.doll,gold,0,1.08,0,.137,.032)
   }
  }
@@ -280,7 +305,7 @@ export class Plush{
  }
  dispose(){
   this.group.removeFromParent();this.shade.removeFromParent()
-  this.shade.material.dispose()
+  this.shade.material.dispose();this.gold?.dispose()
   if(!this.lib)this.body.material.map.dispose()
   this.body.material.dispose();this.hair?.material.dispose();this.veil?.material.dispose()
  }

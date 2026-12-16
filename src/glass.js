@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {canvas,images,panel,lite} from './stage.js'
+import {canvas,images,panel,lite,compact} from './stage.js'
 import {rng} from './sim.js'
 
 // What years of hands, cloths and dust leave on a pane, as three masks in one texture:
 // R skin grease (finger pads, palm smears, a forehead), G the film a damp cloth leaves in arcs and the runs of
 // spray cleaner, B dust that settles on the lower edge and in the corners. w,h are the pane's size in cabinet units.
-export function grime(seed,w,h,size=lite?512:1024){
+export function grime(seed,w,h,size=compact?256:lite?512:1024){
  const map=canvas(size,size,(c,W,H)=>{
   const r=rng(seed),px=W/w,py=H/h
   c.fillStyle='#000';c.fillRect(0,0,W,H)
@@ -196,6 +196,7 @@ const noise=`float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return frac
 // run down whatever stands, scuffs near the bottom, and the dull patches hands leave at their own height.
 export function aged(base,wear=.5){
  const m=base.clone()
+ if(compact)return m
  m.customProgramCacheKey=()=>'aged4'
  m.onBeforeCompile=shader=>{
   shader.uniforms.wear={value:wear}

@@ -11,6 +11,138 @@
     "bytes": 3418904,
     "sha256": "ed10da92015ccc0b7d2332628a5d7535c9fefe51cda2726e9e241ad26880f905"
   },
+  "compact/armored.glb": {
+    "bytes": 85716,
+    "sha256": "d205006d90611ae83e35378b8c4a457db4e8354896560d86291cf940c8c850a3"
+  },
+  "compact/bowser.glb": {
+    "bytes": 90780,
+    "sha256": "8afd35d2ab87e04566cf3f74ac44f385b00553ee91c14da0a1c3a58fda83c640"
+  },
+  "compact/buriburi.glb": {
+    "bytes": 88384,
+    "sha256": "1d7445632596f44ab3d6c800165b39fabc27c29f93fbf80d22d07732bc6d52f1"
+  },
+  "compact/doll03.glb": {
+    "bytes": 84604,
+    "sha256": "dd43066f9a480fa65a620f06a136581f3a237ca8b9d800aff67b4a747d6ec572"
+  },
+  "compact/doll05.glb": {
+    "bytes": 216888,
+    "sha256": "ede0b2ca2510e64d7c89fff54d27646dc2a8dc233f19768c246937548c115c1f"
+  },
+  "compact/doll06.glb": {
+    "bytes": 135928,
+    "sha256": "9b16c88db4f1431e9736585b434e9a61804c07cccae5b142074b02c96df724c6"
+  },
+  "compact/eevee.glb": {
+    "bytes": 84948,
+    "sha256": "aa0859a14dca1feab4bd9f9233710df00ac5d6f82c2eccaa93de4073774ce29f"
+  },
+  "compact/gengar.glb": {
+    "bytes": 85104,
+    "sha256": "92ec76baf8739b5fcda4ce0cdc963cc1a62be2d8cc29fe0cff3a4489de4534da"
+  },
+  "compact/goblin.glb": {
+    "bytes": 84068,
+    "sha256": "4903cf1fcdea098d8198580351684412947b3e388cfcf9a22623fe85175514fc"
+  },
+  "compact/goomba.glb": {
+    "bytes": 80812,
+    "sha256": "3f3c6505bd52a16f4a29353571db511257eb54cc95c1c8a1bbaf6eb2764daece"
+  },
+  "compact/hachiware.glb": {
+    "bytes": 82548,
+    "sha256": "92a232cb1117565206e57741bd5f9ebb7abb82a985614508e820e526cc78d030"
+  },
+  "compact/jigglypuff.glb": {
+    "bytes": 80672,
+    "sha256": "38813250b07c5a0a47d7e3948bf62ef2c4da3311d24c61deac4f91a188442baf"
+  },
+  "compact/kabutomushi.glb": {
+    "bytes": 88968,
+    "sha256": "74d76de9c988a2c80b4d72d7fc015ba71bee0c2225572e3f76e48d6050afb460"
+  },
+  "compact/kani.glb": {
+    "bytes": 84444,
+    "sha256": "46f892aa8b2269c0711c6bc4ff3cd57012fb7832076dfcf1472d933bde8108d4"
+  },
+  "compact/kerrigan.glb": {
+    "bytes": 94424,
+    "sha256": "aaf9b1dca903b0ed92666e4e7927051f2deabd515749ff5783bafba65f7ddeca"
+  },
+  "compact/kirby.glb": {
+    "bytes": 86132,
+    "sha256": "36ec2e3fcaa67661f10aaf9a2ea9e0ddc8613dfa7398a04969551f1cd42dfd64"
+  },
+  "compact/koopa.glb": {
+    "bytes": 86496,
+    "sha256": "cca1c5df3bf08306bb359deba28abee2a8b86d37d5121505684bf91f9cd5ebef"
+  },
+  "compact/link.glb": {
+    "bytes": 88752,
+    "sha256": "609a41c0fb6bfd401ae6f25fa242527c7d0786d584d840395c0f52498922d36f"
+  },
+  "compact/marine.glb": {
+    "bytes": 86472,
+    "sha256": "13d9dc6c53f9297fae17f8312afe00c64c93933d465088cce0895cbc5de02611"
+  },
+  "compact/mario.glb": {
+    "bytes": 88848,
+    "sha256": "bee7a5049f55e3327b8c9fbfcf3f3b2efad5453180de32536006a53ea94b75b1"
+  },
+  "compact/megaman.glb": {
+    "bytes": 87620,
+    "sha256": "6a51b740bb3e46b1ef26028fe417e99ac2bacee2cb06d18a8515f5a0d762bc21"
+  },
+  "compact/momonga.glb": {
+    "bytes": 85664,
+    "sha256": "26db47256b4573603c0d95d8130b1c78936597a0795ae92caa6766d0120b6b55"
+  },
+  "compact/peach.glb": {
+    "bytes": 88092,
+    "sha256": "3a771d85ed68d230c05dbc396833ac93600816fb8562fd010d7fb27bd4247b46"
+  },
+  "compact/pikachu.glb": {
+    "bytes": 92316,
+    "sha256": "a5f95b9984c3d9a9da059a5be3c8ecc86937223683fffbc1d63be10a736c54f5"
+  },
+  "compact/rakko.glb": {
+    "bytes": 83380,
+    "sha256": "f0119df6c4ba352bfeb39031d112d2d231a4d226bfcf6201b328f0531f595518"
+  },
+  "compact/shinchan.glb": {
+    "bytes": 86264,
+    "sha256": "928c41775c8336f2af81ef9879123253f155970129f0c5ca65384e1152672faf"
+  },
+  "compact/shisa.glb": {
+    "bytes": 85176,
+    "sha256": "003ea56aea9525e3110deaa5fb65a7974c5bbd7a18971237fb9e7daa8e7d2bb4"
+  },
+  "compact/snorlax.glb": {
+    "bytes": 84756,
+    "sha256": "746b73bdb5d491100d6dd8428a990c4d37b23a8d47a42c7b0cf4e5526d47ec1a"
+  },
+  "compact/tassadar.glb": {
+    "bytes": 93420,
+    "sha256": "b08b25c81d4f9ce1d778f804b610c1dc71e2d886d49ebd5c2ad83ef03c165e4e"
+  },
+  "compact/toad.glb": {
+    "bytes": 86748,
+    "sha256": "75e5f55316ca28e56755296c8fab44c0d987934de22a78a60ea815e2d6218ea5"
+  },
+  "compact/usagi.glb": {
+    "bytes": 82176,
+    "sha256": "4fa341c9daf35e3c9ec4a953b5409d4cb59593f82a83b6fdb3a96f12a7ec64ca"
+  },
+  "compact/zealot.glb": {
+    "bytes": 91208,
+    "sha256": "407dce4d6f8bc5586d494583bb9cc0bdd595b9bd7d329f23b817e784f5b67b3c"
+  },
+  "compact/zeratul.glb": {
+    "bytes": 90248,
+    "sha256": "907687710aeabd31f97fae2b4349ccc976a5148768b8a2ebfe47232b504a359d"
+  },
   "prizes/armored.glb": {
     "bytes": 559016,
     "sha256": "2394ffa8e904e43078dc106783450e68c1fa88362239d199279589265f405db8"
