@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 if(!spawn[Symbol.for('codex.isolatedChromium')])throw Error('Isolated input session unavailable')
 const target=process.argv[2]||'http://127.0.0.1:5193/'
 const dev=/127\.0\.0\.1:(5193|5184)/.test(target)
+const classic=process.argv.includes('--classic')
 const errors=[]
 for(const mobile of [false,true]){
  const profile=await mkdtemp(path.join(tmpdir(),'ppopgi-controls-'))
@@ -26,12 +27,20 @@ for(const mobile of [false,true]){
  const advance=async t=>p.evaluate(t=>window.__qaHook.step(t),t)
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,280))})
  p.on('pageerror',e=>errors.push(e.message))
+ p.on('request',r=>{if(classic&&new URL(r.url()).pathname.startsWith('/cast/'))errors.push('Unexpected cast request')})
  p.on('response',r=>{if(r.status()>=400)errors.push([r.status(),new URL(r.url()).pathname])})
  await p.goto(target,{waitUntil:'networkidle'})
  console.log(mobile?'touch':'desktop','ready')
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true)
+ assert.equal((await p.title()).includes('클래식'),classic)
  await press('#help');await wait('#modal[open]');await press('.exit')
- await press('#sound');await press('#sound')
+ // Two intentional taps, outside the double-tap suppression interval.
+ const toggleTwice=async selector=>{
+  await press(selector)
+  if(mobile)await p.waitForTimeout(320)
+  await press(selector)
+ }
+ await toggleTwice('#sound')
  await press('#album');await wait('.album[open]')
  assert.equal(await p.locator('.dolls li').count(),15)
  await press('[data-tier="1000"]')
@@ -55,7 +64,7 @@ for(const mobile of [false,true]){
  await wait('[data-screen=hall] #enter')
  if(dev){
   await advance(.1)
-  assert.deepEqual(await p.evaluate(()=>[__qaHook.view.actor.p.name,...__qaHook.view.guests.map(g=>g.body.p.name)]),['gemhwang','chatjip','claude'])
+  assert.deepEqual(await p.evaluate(()=>[__qaHook.view.actor.p.name,...__qaHook.view.guests.map(g=>g.body.p.name)]),classic?['beanie','mint','rose']:['gemhwang','chatjip','claude'])
  }
  assert.equal((await data()).cash,amount)
  if(dev){
@@ -76,7 +85,7 @@ for(const mobile of [false,true]){
  const before=await data()
  assert.ok(before.boards[1])
  console.log('entered',Object.keys(before.boards))
- await press('#zoom');await press('#zoom');await press('#angle');await press('#angle')
+ await toggleTwice('#zoom');await toggleTwice('#angle')
  if(dev)await advance(.1)
  if(!mobile)await p.keyboard.press('Space')
  else await press('#drop')

@@ -76,10 +76,6 @@ function rig(id,unit){
 }
 export const actions=['집기','끌기','치기','후리기']
 export const advice=['중앙을 맞추고 들어 올리세요. 이동 중에 놓으면 탑을 쌓을 수 있어요.','낮게 걸어 출구 쪽으로 당겨요. 바닥에 깔린 인형에 유리해요.','높은 곳에 걸린 인형을 출구 쪽으로 밀어 넘어뜨려요.','집게를 흔들어 멀리 날려요. 가벼운 인형일수록 잘 날아가요.']
-// What a regular would tell you about each machine, shown when you step up to it.
-export const gossip=['7년 된 기계예요. 집게가 제법 흔들리니 멎은 뒤에 내리세요.','2년 된 새 기계예요. 집게가 금방 멎고 힘이 고르게 들어가요.',
- '6년 된 기계예요. 흔들릴 때 내리면 상자가 잘 미끄러져요.','12년 된 기계예요. 집게가 크게 흔들리고 힘도 들쭉날쭉해요.',
- '4년 된 기계예요. 잘 흔들리지 않지만 힘을 약하게 맞춰 놨어요.','9년 된 기계예요. 힘은 세게 맞춰 놨지만 집게가 크게 흔들려요.']
 export const W=2.18,D=1.69,gateX=-.93,gateZ=.46,goal={x:-1.56,z:1.08}
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 export const lerp=(a,b,t)=>a+(b-a)*t

@@ -1,7 +1,8 @@
+import {budgets,canResume,readBest,saveBest} from './records.js'
 import {albumSheet} from './album.js'
 import {collect,portrait,upgradeSave} from './catalog.js'
 import {icon} from './icons.js'
-import {Board,machines,newGame,money,net,step,advice,gossip,actions,prize,clamp} from './sim.js'
+import {Board,machines,newGame,money,net,step,advice,actions,clamp} from './sim.js'
 import {audio,toggle,on,tone,servo,jingle,clack,glass,coin} from './sound.js'
 import {Screen,artwork} from './stage.js'
 import {loadCast} from './cast.js'
@@ -10,25 +11,33 @@ import {loadToys} from './toys.js'
 import {Cabinet} from './machine.js'
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
-const title=$('#title'),start=$('#start'),game=$('#game'),hud=$('#hud'),bag=$('#bag'),last=$('#last'),dialog=$('#modal'),sheet=$('.sheet'),loading=$('#loading'),drop=$('#drop'),hint=$('#hint'),enter=$('#enter'),stick=$('#stick')
+const title=$('#title'),start=$('#start'),game=$('#game'),hud=$('#hud'),bag=$('#bag'),last=$('#last'),dialog=$('#modal'),sheet=$('.sheet'),loading=$('#loading'),drop=$('#drop'),enter=$('#enter'),stick=$('#stick')
 const album=$('#album')
 let collection={},credit=0
 const SAVE='ppopgi-save-v1'
-let budget=10000,save,record=0,canSave=true
+let budget=budgets[0],save,legacy=0,canSave=true
+const best={}
 try{
+ for(const amount of budgets)best[amount]=readBest(localStorage,amount)
+ legacy=Number(localStorage.ppopgiRecord)||0
  const data=JSON.parse(localStorage.getItem(SAVE))
- if(data&&Array.isArray(data.bag)&&data.boards&&Number.isFinite(data.cash)){credit=upgradeSave(data);save=data;collection=save.collection}
- record=Number(localStorage.ppopgiRecord)||0
-}catch{}
+ if(data&&Array.isArray(data.bag)&&data.boards&&Number.isFinite(data.cash)&&budgets.includes(data.start)){
+  credit=upgradeSave(data)
+  collection=data.collection
+  if(canResume(data))save=data
+  best[data.start]=saveBest(localStorage,data)
+ }else if(data?.collection)collection=data.collection
+}catch{canSave=false}
 let screen,hall,board,cab,playing=false,worldReady,mode=0,g,freeze=false,toastTime=0,gameTime=0,acc=0,lastFrame=0,look=null,ptr=null,stickX=0,stickZ=0,near=null,previousFocus,spentTime=0
 const keys=new Set()
 function saveNow(){
  if(!g)return
- save=g
+ best[g.start]=Math.max(0,best[g.start]??0,net(g))
+ save=canResume(g)?g:null
  if(board&&board.phase==='aim')g.boards[board.m.id]=board.serialize()
  try{
-  localStorage.setItem(SAVE,JSON.stringify(g))
-  if(net(g)>record){record=net(g);localStorage.ppopgiRecord=String(record)}
+  best[g.start]=saveBest(localStorage,g)
+  localStorage.setItem(SAVE,JSON.stringify(save||{collection}))
  }catch{canSave=false}
 }
 function clearInput(){
@@ -56,15 +65,20 @@ album.onclick=()=>{
  showDialog('인형 도감','',true)
  albumSheet(sheet,collection,board?.m.cost??500)
 }
-$('.exit').onclick=hide
-dialog.oncancel=e=>{e.preventDefault();hide()}
-dialog.onclick=e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)hide()}
+function dismiss(){
+ const finished=!!$('#retry')
+ hide()
+ if(finished)goTitle()
+}
+$('.exit').onclick=dismiss
+dialog.oncancel=e=>{e.preventDefault();dismiss()}
+dialog.onclick=e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left)dismiss()}
 function account(){
  $('#cash').textContent=money(g.cash);$('#count').textContent=g.bag.length
  bag.ariaLabel='가방 '+g.bag.length+'개'
 }
 function picker(){
- const resume=!!save&&(save.cash>=500||save.bag.length)
+ const resume=canResume(save)
  $('#startmoney').hidden=!!resume;$('#new').hidden=!resume;last.hidden=!resume
  if(resume)last.textContent=money(save.cash)+'  ·  인형 '+save.bag.length+'개'
  start.querySelector('span').textContent=resume?'이어하기':'게임 시작'
@@ -84,16 +98,30 @@ audioButton()
 $('#sound').onclick=()=>{toggle();audioButton();tone()}
 $('#new').onclick=()=>{
  showDialog('새로 시작할까요?','<p class="center">새 게임을 시작하면 지금의 잔액과 인형은 사라져요.<br>인형 도감과 최고 수익 기록은 남습니다.</p><button class="primary" id="reset">시작 자금 다시 고르기</button>')
- $('#reset').onclick=()=>{save=null;credit=0;picker();hide()}
+ $('#reset').onclick=()=>{
+  save=null;credit=0
+  try{localStorage.setItem(SAVE,JSON.stringify({collection}))}catch{canSave=false}
+  picker();hide()
+ }
 }
+function personalBests(){
+ const rows=budgets.map(amount=>{
+  const peak=best[amount]
+  return '<tr data-budget="'+amount+'"><th scope="row">'+money(amount)+'</th>'+(peak==null?'<td class="unplayed">미도전</td>':'<td>'+money(peak)+'</td>')+'</tr>'
+ }).join('')
+ const previous=legacy>0
+  ?'<p class="previous">이전 통합 최고 순수익 · '+money(legacy)+'</p>':''
+ return '<table class="scores"><thead><tr><th>시작 자금</th><th>최고 순수익</th></tr></thead><tbody>'+rows+'</tbody></table>'+previous
+}
+$('#records').onclick=()=>showDialog('개인 기록',personalBests()+
+ '<p class="note">'+(canSave?'현금과 가방 판매가를 더한 뒤 시작 자금을 뺀 값이에요. 이 브라우저에 저장돼요.':'현재 브라우저에서 기록을 저장할 수 없어요.')+'</p>')
 function help(){
  const keyboard=matchMedia('(pointer:fine)').matches
  showDialog('게임 방법',
- '<p>젬짱과 인형을 모아 보세요. 가방에 있는 인형을 팔면 다시 도전할 수 있어요. 게임 속 원화는 실제 돈으로 바꿀 수 없어요.</p>'+
+ '<p>인형을 모아 보세요. 가방에 있는 인형을 팔면 다시 도전할 수 있어요. 게임 속 원화는 실제 돈으로 바꿀 수 없어요.</p>'+
  '<h3>뽑기방</h3><p>기계를 누르면 그 앞으로 걸어가요. 조이스틱으로 직접 걸어간 뒤 입장할 수도 있어요. '+(keyboard?'WASD 또는 방향키로 이동하고 E로 입장해요.':'')+'</p>'+
- '<h3>집게 맞추기</h3><p>원하는 인형을 누르고 조이스틱으로 조준점을 맞춘 뒤 뽑기를 누르세요. 화면을 끌면 시점이 바뀌고 카메라 버튼을 누르면 위에서 볼 수 있어요. '+(keyboard?'숫자 1~4로 기술을 고르고 스페이스바로 뽑아요. C로 시점을 바꿔요.':'')+'</p>'+
- '<h3>기계마다 달라요</h3><p>오래된 기계일수록 집게가 크게 흔들리고 힘이 고르지 않아요. 흔들릴 때 내리면 빗나가고 쥐는 힘도 약해지니 멎을 때까지 기다리세요.</p>'+
- '<h3>힘이 풀리기 전에</h3><p>가끔 집게 힘이 강해져요. 인형이 올라가면 자동으로 출구로 옮겨요. 운반 중 조이스틱을 움직이면 3.6초까지 직접 옮길 수 있어요. 놓기 버튼으로 출구 옆에 탑을 쌓아 보세요.</p>'+
+ '<h3>집게 맞추기</h3><p>원하는 인형을 누르고 조이스틱으로 집게 위치를 맞춘 뒤 뽑기를 누르세요. 화면을 끌면 시점이 바뀌고 카메라 버튼을 누르면 위에서 볼 수 있어요. '+(keyboard?'숫자 1~4로 기술을 고르고 스페이스바로 뽑아요. C로 시점을 바꿔요.':'')+'</p>'+
+ '<h3>운반과 놓기</h3><p>인형이 올라가면 자동으로 출구로 옮겨요. 운반 중 조이스틱을 움직이면 3.6초까지 직접 옮길 수 있어요. 놓기 버튼으로 출구 옆에 탑을 쌓아 보세요.</p>'+
  actions.map((s,i)=>'<h3>'+s+'</h3><p>'+advice[i]+'</p>').join('')+
  '<h3>인형 도감</h3><p>500원 키링 15종과 1,000원 인형 18종을 모아요. 랜덤박스도 1,000원 도감에 기록돼요. 판매하거나 새로 시작해도 도감에 남아요. '+(keyboard?'G로 도감, B로 가방을 열어요.':'')+'</p>'+
  '<h3>저장</h3><p>한 판이 끝날 때마다 이 브라우저에 자동 저장해요. 도중에 닫으면 이미 사용한 금액은 돌아오지 않아요.</p>'+
@@ -105,7 +133,7 @@ function inventory(){
  let total=g.bag.reduce((s,t)=>s+t.price,0)
  let list=g.bag.length?g.bag.map((t,i)=>'<div class="row"><img src="'+portrait(t.k)+'" alt=""><b>'+t.name+'<small>'+money(t.price)+'</small></b><button data-sell="'+i+'">판매</button></div>').join(''):'<img src="/prizes/kirby.webp" alt=""><p class="center">아직 가방이 비어 있어요.<br>출구로 떨어진 인형이 여기에 모여요.</p>'
  showDialog('내 가방',list+(total?'<button class="primary" id="sellall">모두 판매 · '+money(total)+'</button>':'')+
- '<h3>이번 게임</h3><div class="total">보유 현금 <em>'+money(g.cash)+'</em></div><div class="total">인형 포함 순수익 <em>'+money(net(g))+'</em></div><div class="total">뽑은 인형 <em>'+g.won+'개</em></div><div class="total">역대 최고 수익 <em>'+money(record)+'</em></div>')
+ '<h3>이번 게임</h3><div class="total">보유 현금 <em>'+money(g.cash)+'</em></div><div class="total">인형 포함 순수익 <em>'+money(net(g))+'</em></div><div class="total">뽑은 인형 <em>'+g.won+'개</em></div><h3>개인 기록</h3>'+personalBests())
  for(let btn of $$('[data-sell]'))btn.onclick=()=>{const t=g.bag.splice(Number(btn.dataset.sell),1)[0];sell(t.price)}
  if(total)$('#sellall').onclick=()=>{g.bag=[];sell(total)}
 }
@@ -127,26 +155,26 @@ function victory(){
  $('#cashout').onclick=()=>{g.bag.splice(-wins.length);sell(cost)}
 }
 function end(){
- showDialog('자금을 다 썼어요','<img src="/prizes/snorlax.webp" alt=""><p class="center">'+g.plays+'번 도전해 인형 '+g.won+'개를 뽑았어요.</p><div class="total">최고 수익 <em>'+money(record)+'</em></div><button id="retry" class="primary">다시 도전</button>')
- $('#retry').onclick=()=>{hide();goTitle()}
+ const amount=g.start
+ showDialog('자금을 다 썼어요','<img src="/prizes/snorlax.webp" alt=""><p class="center">'+g.plays+'번 도전해 인형 '+g.won+'개를 뽑았어요.</p>'+
+  '<div class="total">시작 자금 <em>'+money(amount)+'</em></div><div class="total">최고 순수익 <em>'+money(best[amount]??0)+'</em></div>'+
+  '<button id="retry" class="primary">다시 도전</button><button id="choose">시작 자금 다시 고르기</button>')
+ $('#choose').onclick=dismiss
+ $('#retry').onclick=()=>{
+  hide()
+  selectCash($('[data-cash="'+amount+'"]'))
+  save=null;credit=0
+  goHall()
+  startGame()
+ }
 }
-function modeSet(i,explain=true){
+function modeSet(i,feedback=true){
  if(!board||board.phase!=='aim')return
  mode=i
  $$('#modes button').forEach((v,n)=>v.setAttribute('aria-pressed',i===n))
- if(explain){toast(advice[i],2.55);tone()}
+ if(feedback)tone()
 }
 $$('#modes button').forEach((b,i)=>b.onclick=()=>modeSet(i))
-let tracked
-function quote(){
- if(!board)return
- const t=board.held||board.hit||board.pick(board.target||board.claw)
- if(tracked===t)return
- const item=t&&prize(board.m,t.k,t.special)
- const label=board.m.box?'랜덤박스':item?item.name+' · '+money(item.price):board.m.name
- tracked=t
- if(hint.textContent!==label)hint.textContent=label
-}
 function controls(){
  let idle=board.phase==='aim',held=board.held!=null
  drop.disabled=!idle&&!held
@@ -154,7 +182,6 @@ function controls(){
  drop.querySelector('small').textContent=idle?money(board.m.cost):held?'지금!':''
  $('#back').disabled=bag.disabled=album.disabled=!idle
  for(let v of $$('#modes button'))v.disabled=!idle
- tracked=undefined;quote()
 }
 function event(f,b){
  if(f==='knock'){glass(b.rap,b.rapX);return}
@@ -167,12 +194,11 @@ function event(f,b){
   saveNow()
   if(b.wins.length)victory()
   else if(g.cash<500){if(g.bag.length)inventory();else end()}
-  else{toast(b.miss||'조금 더 가까이!');jingle(false)}
+  else jingle(false)
  }else if(f==='close'||f==='impact')clack()
  else if(f==='home')clack(true)
  else if(f==='seek'){coin();toast('')}
- else if(f==='lift'&&b.strong&&b.held){toast('강집게 터졌다!',1.48);tone(770,.42,1540)}
- else if(f==='loose'){tone(438,.18,116,.34);toast(b.miss)}
+ else if(f==='loose')tone(438,.18,116,.34)
  controls()
 }
 function act(){
@@ -181,7 +207,7 @@ function act(){
  if(g.cash<board.m.cost){
   if(g.bag.length)inventory()
   else if(g.cash<500)end()
-  else toast('500원 기계에서 도전해 보세요')
+  else toast('잔액이 부족해요')
   return
  }
  g.cash-=board.m.cost;g.plays++
@@ -214,7 +240,8 @@ async function startGame(){
  try{
   if(!worldReady)worldReady=init()
   await worldReady
-  g=save||newGame(budget);g.collection=collection
+  g=canResume(save)?save:newGame(budget);g.collection=collection
+  acc=0;spentTime=0;mode=0;lastFrame=0
   hall.preview(g.seed,g.boards)
   playing=true;title.hidden=true;hud.hidden=false
   goHall()
@@ -234,7 +261,7 @@ function goHall(){
  board=null;cab=null;near=null;hall.path=null
  document.body.dataset.screen='hall'
  $('#back').ariaLabel='시작 화면';$('#back').disabled=bag.disabled=album.disabled=false
- hint.textContent='';toast('')
+ toast('')
  hall.tick(g.pos,0,0,0,gameTime,()=>{})
  nearest()
 }
@@ -258,13 +285,11 @@ async function enterCab(m){
   $('#angle').ariaLabel='위에서 보기';$('#zoom').ariaLabel='확대'
   $('#back').ariaLabel='뽑기방으로'
   modeSet(0,false);controls();saveNow();toast('');busy()
-  if(!g.plays)toast('인형을 눌러 조준 · 화면을 끌어 시점 변경',3.1)
-  else toast(gossip[m.id],3.4)
  }catch(err){error(err)}
 }
 enter.onclick=()=>{if(near){hall.path={...hall.list[near.id].dest,m:near};tone()}}
 function goTitle(){
- saveNow();goHall();title.hidden=false;hud.hidden=true;playing=false;document.body.dataset.screen='title';picker();audio(false)
+ saveNow();goHall();g=null;title.hidden=false;hud.hidden=true;playing=false;document.body.dataset.screen='title';picker();audio(false)
 }
 function back(){
  if(!playing||!loading.hidden)return
@@ -272,6 +297,27 @@ function back(){
  else goTitle()
 }
 $('#back').onclick=back
+// Let native vertical scrolling work inside dialogs. The playfield uses pointer capture
+// so a second finger can press Drop while the first finger is holding the stick.
+const suppress=e=>{if(e.cancelable)e.preventDefault()}
+for(const type of ['selectstart','dragstart','dblclick','gesturestart','gesturechange','gestureend']){
+ document.addEventListener(type,suppress,{passive:false})
+}
+document.addEventListener('contextmenu',e=>{
+ if(e.pointerType==='touch'||matchMedia('(pointer:coarse)').matches)suppress(e)
+})
+document.addEventListener('touchmove',e=>{
+ if(!dialog.open||!dialog.contains(e.target)||e.touches.length>1)suppress(e)
+},{passive:false})
+let lastTap
+document.addEventListener('click',e=>{
+ if(e.pointerType!=='touch'&&!e.sourceCapabilities?.firesTouchEvents)return
+ const button=e.target.closest('button')
+ if(!button)return
+ if(lastTap?.button===button&&e.timeStamp-lastTap.time<300&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<24){
+  suppress(e);e.stopImmediatePropagation()
+ }else lastTap={button,time:e.timeStamp,x:e.clientX,y:e.clientY}
+},true)
 function joystick(e){
  const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2
  const d=Math.max(r.width*.35,Math.hypot(x,y));stickX=x/d;stickZ=y/d
@@ -343,7 +389,6 @@ function tick(dt){
    acc-=step
   }
   cab.tick(dt)
-  if(board.phase==='aim')quote()
   const f=board.phase
   const c=board.claw,speed=Math.hypot(c.vx,c.vz)
   const reel=f==='lower'||f==='lift'

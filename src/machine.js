@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {group,box,rod,cyl,mesh,paint,steel as clean,lit,milky as cream,black as pitch,ring,panel,halo,light,canvas,print,images,V,PI,pointFrom,reduced} from './stage.js'
+import {group,box,rod,cyl,mesh,paint,steel as clean,lit,milky as cream,black as pitch,panel,halo,light,canvas,print,images,V,PI,pointFrom,reduced,lite} from './stage.js'
 import {clamp,REST,W,D,goal,gateX,gateZ,smooth,lerp,rng,pads,hull,fingerPoint,headPoint} from './sim.js'
 import {Plush,Bedding} from './toys.js'
 import {Dents} from './dents.js'
@@ -128,20 +128,9 @@ export class Cabinet{
  constructor(b){
   const sc=this.scene=new T.Scene()
   this.camera=new T.PerspectiveCamera(40,1,.046,45)
-  light(sc);this.board=b
+  this.key=light(sc);this.board=b;this.frame=0
   this.booth=booth(sc,b.m);this.claw=new Claw(sc,b.m.scale,b.m)
   this.items=new Map();this.bedding=new Bedding();this.dents=new Dents();this.yaw=0;this.pitch=0;this.view=0;this.close=0;this.zoom=0;this.arrive=1;this.debug=false
-  const mark=this.mark=group(sc)
-  const laser=lit(0x24ffed,3,{transparent:true,opacity:.95,depthTest:false,depthWrite:false})
-  ring(mark,laser,0,0,0,.119,.012).rotation.x=-PI/2
-  for(let s of [-1,1]){
-   box(mark,laser,s*.141,0,0,.082,.013,.013)
-   box(mark,laser,0,0,s*.141,.013,.013,.082)
-  }
-  mark.children.forEach(x=>x.renderOrder=30)
-  const outline=ring(mark,lit(0x081836,1,{transparent:true,opacity:.8,depthTest:false,depthWrite:false}),0,0,0,.119,.024)
-  outline.rotation.x=-PI/2;outline.renderOrder=29
-  this.beam=cyl(sc,lit(0x39ffc7,2.6,{transparent:true,opacity:.37,depthWrite:false}),0,0,0,.003,1)
  }
  aimAt(e){
   const b=this.board
@@ -166,13 +155,7 @@ export class Cabinet{
   }
   this.bedding.update(b,this.items,dt)
   this.dents.update(b,this.items,dt)
-  // The plumb line hangs from the trolley, not from the swinging head: it shows where the claw comes down.
-  const aim={x:c.cx,z:c.cz},p=b.pick(aim,1.02)
-  const top=Math.min(c.y-.12,p?this.items.get(p).group.position.y+p.b*Math.sqrt(Math.max(0,1-((p.x-aim.x)**2+(p.z-aim.z)**2)/p.r**2))+.026:.055)
-  this.mark.position.set(aim.x,top,aim.z)
-  this.mark.visible=this.beam.visible=b.phase==='aim'||b.phase==='seek'
-  this.beam.scale.y=Math.max(.005,c.y+.51*m.scale-top)
-  this.beam.position.set(aim.x,top+this.beam.scale.y/2,aim.z)
+  const p=b.pick({x:c.cx,z:c.cz},1.02)
   if(this.debug)this.probe(c,m);else if(this.pins)this.pins.visible=false
   this.claw.rail.visible=this.claw.cart.visible=this.claw.cable.visible=!this.view
   const auto=!reduced&&!this.view&&(['close','strike'].includes(b.phase)||b.phase==='lift'&&b.held||b.phase==='lower'&&b.t>.48)
@@ -225,9 +208,15 @@ export class Cabinet{
   }
  }
  // Draws the back mirror's picture before the frame itself. The mirror cannot show itself, what lies behind it,
- // the aiming marks or the outside of the front glass.
+ // or the outside of the front glass.
  reflect(renderer){
-  const b=this.booth,hide=[b.rear,b.far,b.front,this.mark,this.beam,...(this.pins?[this.pins]:[])]
+  if(lite){
+   // Reuse the pile shadow while aiming. Refresh on alternate frames while carrying.
+   const frame=this.frame++,shadow=this.key.shadow
+   shadow.autoUpdate=false
+   shadow.needsUpdate=!frame||frame%(this.board.phase==='aim'?5:2)===1
+  }
+  const b=this.booth,hide=[b.rear,b.far,b.front,...(this.pins?[this.pins]:[])]
   const was=hide.map(o=>o.visible),sides=b.sides.map(o=>o.visible),saved=renderer.shadowMap.autoUpdate
   for(const o of hide)o.visible=false
   for(const o of b.sides)o.visible=true

@@ -25,7 +25,7 @@ function batch(root){
   for(let a of parts)a.dispose()
  }
 }
-import {person} from './cast.js'
+import {person,roster} from './cast.js'
 import {catalog} from './catalog.js'
 // Push a circle out of an oriented box: a cabinet with its control deck, or a counter.
 function clearOf(pos,r,o){
@@ -66,8 +66,9 @@ class Guest{
      }
     }
     const l=Math.hypot(vx,vz)||1,v=this.pace*Math.min(1,d/.5+.25)
-    me.x+=vx/l*v*dt;me.z+=vz/l*v*dt
-    b.face(Math.atan2(vx,vz),dt,6)
+    const turn=b.face(Math.atan2(vx,vz),dt,6)
+    const advance=Math.min(d,v*dt)*Math.max(0,Math.cos(turn))
+    me.x+=vx/l*advance;me.z+=vz/l*advance
     this.stuck+=dt
     if(d<this.best-.05){this.best=d;this.stuck=0}
     if(this.stuck>2.2)this.choose(hall,pos,rand)
@@ -172,7 +173,7 @@ export class Hall{
   this.camera=new T.PerspectiveCamera(54,1,.04,70)
   this.shop=[];this.blocks=[]
   const sc=this.scene=new T.Scene(),g=group(sc),rand=rng(381)
-  light(sc,true);sc.background=new T.Color(0x162338);sc.fog=new T.FogExp2(0x162338,.035)
+  this.key=light(sc,true);sc.background=new T.Color(0x162338);sc.fog=new T.FogExp2(0x162338,.035)
   const tiles=canvas(1024,1024,(c,w,h)=>{
    c.fillStyle='#18263e';c.fillRect(0,0,w,h)
    for(let y=0;y<8;y++)for(let x=0;x<8;x++){
@@ -258,10 +259,6 @@ export class Hall{
    let zone=place(r,new T.Mesh(new T.BoxGeometry(1.58,3.1,1.64),new T.MeshBasicMaterial({visible:false})),0,1.55,.12)
    let dest=new V(x+fx*1.34*size,0,z+fz*1.34*size)
    const marker=group(r,0,2.89,.644)
-   for(const s of [-1,1]){
-    box(marker,warm,0,s*.199,0,1.52,.031,.033,.012)
-    box(marker,warm,s*.747,0,0,.031,.4,.033,.012)
-   }
    const pointer=place(marker,new T.Mesh(new T.ConeGeometry(.118,.142,3),warm),0,-.3,.035)
    pointer.rotation.z=PI
    this.blocks.push({x:x+fx*.14*size,z:z+fz*.14*size,yaw:angle,w:.8*size,d:.74*size})
@@ -272,8 +269,8 @@ export class Hall{
   // Places to watch from between two cabinets, and the queue side of each counter.
   for(const x of [-1.65,0,1.65])this.spots.push({x,z:-.78,yaw:PI})
   for(const s of [-1,1])this.spots.push({x:s*3.4,z:.75,yaw:s*PI/2})
-  this.actor=person(sc,{id:'gemhwang',tall:2.35})
-  const looks=[{id:'chatjip',tall:2.31,seed:1.7,pace:1.95},{id:'claude',tall:2.39,seed:3.2,pace:1.8}]
+  this.actor=person(sc,{id:roster[0]})
+  const looks=[{id:roster[1],seed:1.7,pace:1.95},{id:roster[2],seed:3.2,pace:1.8}]
   this.guests=looks.map((look,i)=>{
    const spot=this.spots[i?8:6]
    const guest=new Guest(sc,look,spot)
@@ -340,7 +337,14 @@ export class Hall{
   const m=this.mirror,c=this.camera
   // People keep moving, so the floor is refreshed every other frame even when the lens is still.
   const sig=c.position.toArray().join(',')+','+c.aspect+','+this.near.id+','+this.path?.m?.id
-  if(this.reflected===sig&&this.frame++%(lite?3:2))return
+  // On phones the floor keeps its previous projection between updates, even while walking.
+  const frame=this.frame++
+  if(lite){
+   this.key.shadow.autoUpdate=false
+   this.key.shadow.needsUpdate=!frame||frame%3===1
+   if(frame%3&&this.reflected&&this.lastAspect===c.aspect)return
+   this.lastAspect=c.aspect
+  }else if(this.reflected===sig&&frame%2)return
   this.reflected=sig
   m.copy(c);m.position.y=-c.position.y
   c.getWorldDirection(this.forward);this.forward.y*=-1
@@ -376,10 +380,15 @@ export class Hall{
    if(dist<.1||dist<.6&&this.slow>.7){
     this.path=null;this.slow=0
     if(a.m){me.p.rotation.y=a.yaw??this.list[a.m.id]?.yaw??PI;activate(a.m)}
-   }else{dx=(a.x-pos.x)/dist;dz=(a.z-pos.z)/dist}
+   }else{
+    const approach=Math.min(1,dist/.48)
+    dx=(a.x-pos.x)/dist*approach;dz=(a.z-pos.z)/dist*approach
+   }
   }
   const bx=pos.x,bz=pos.z
-  pos.x+=dx*dt*2.8;pos.z+=dz*dt*2.8
+  const turn=dx||dz?me.face(Math.atan2(dx,dz),dt,24):0
+  const stride=2.48*dt*Math.max(0,Math.cos(turn))
+  pos.x+=dx*stride;pos.z+=dz*stride
   this.keep(pos,.3,3.7)
   // Walking into someone stops the player short; standing still, it is the customers who step aside.
   if(dx||dz)for(const g of this.guests){
@@ -396,7 +405,7 @@ export class Hall{
   }
   // Turn to face the controls when the player reaches a cabinet.
   const here=this.list[this.near.id],at=min<.4&&!dx&&!dz
-  if(dx||dz)me.face(Math.atan2(dx,dz),dt,9);else me.face(at?here.yaw:me.p.rotation.y,dt,6)
+  if(at)me.face(here.yaw,dt,6)
   me.pose(dt,time,moved,at&&Math.abs(Math.atan2(Math.sin(here.yaw-me.p.rotation.y),Math.cos(here.yaw-me.p.rotation.y)))<.3?1:0)
   for(const a of this.list){
    a.marker.visible=(this.path?.m?.id??this.near.id)===a.m.id
@@ -408,11 +417,13 @@ export class Hall{
   const c=this.camera,ratio=c.aspect=innerWidth/innerHeight,port=ratio<.85
   const side=(port?.3:.8)*smooth(1-min/2.2)
   const tx=pos.x*(port?.86:.6)+side,ty=port?4.2:3.95,tz=pos.z*.8+(port?6.7:5.5)
-  const lx=pos.x*(port?.9:.72)+side*.3,lz=-1+pos.z*.55
+  // At the entrance, pan toward the side row before a corner machine is selected.
+  const lead=port?clamp(pos.x*1.25,-1.29,1.29)*smooth((3.7-Math.abs(pos.x))/1.65)*smooth((pos.z+.3)/1.75):0
+  const lx=pos.x*(port?.9:.72)+side*.3+lead,lz=-1+pos.z*.55
   if(!this.eye){this.eye=new V(tx,ty,tz);this.look=new V(lx,1.15,lz)}
   // A tall screen frames a narrow slice: it zooms on the row and keeps the feet above the controls.
   this.look.y=port?.72:1.15
-  const k=dt>0?Math.min(1,dt*6):+(Math.abs(this.eye.z-tz)>3)
+  const k=dt>0?Math.min(1,dt*(port?9:6)):+(Math.abs(this.eye.z-tz)>3)
   this.eye.x+=(tx-this.eye.x)*k;this.eye.y+=(ty-this.eye.y)*k;this.eye.z+=(tz-this.eye.z)*k
   this.look.x+=(lx-this.look.x)*k;this.look.z+=(lz-this.look.z)*k
   c.fov=port?55:50

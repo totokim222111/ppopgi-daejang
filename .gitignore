@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-classic/
 .wrangler/
 models/*.glb
 *.part
@@ -29,5 +30,7 @@ models/*.glb
 !/qa/update/rounds.json
 !/qa/update/ledger.log
 !/qa/update/hall.png
+!/qa/update/classic-hall.png
+!/qa/update/retry-board.png
 !/qa/update/album.png
 !/qa/update/mobile-machine.png

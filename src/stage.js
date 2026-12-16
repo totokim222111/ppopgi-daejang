@@ -102,7 +102,7 @@ export class Screen{
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
   this.env=environment(r)
   const hdr=!!r.extensions.get('EXT_color_buffer_float')
-  this.target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:hdr&&(!lite||innerWidth*innerHeight<520000)?Math.min(4,r.capabilities.maxSamples):0})
+  this.target=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:hdr&&(!lite||devicePixelRatio<1.3&&innerWidth*innerHeight<520000)?Math.min(4,r.capabilities.maxSamples):0})
   this.ortho=new T.OrthographicCamera(-1,1,1,-1,0,1)
   this.pass=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
    depthWrite:false,depthTest:false,
@@ -127,7 +127,7 @@ export class Screen{
   this.scale=1;this.resize()
  }
  resize(){
-  this.r.setPixelRatio(Math.min(devicePixelRatio,lite?1.55:2,Math.sqrt(3150000/(innerWidth*innerHeight)))*this.scale)
+  this.r.setPixelRatio(Math.min(devicePixelRatio,lite?1.55:2,Math.sqrt((lite?850000:3150000)/(innerWidth*innerHeight)))*this.scale)
   this.r.setSize(innerWidth,innerHeight,false)
   const size=this.r.getDrawingBufferSize(new T.Vector2());this.target.setSize(size.x,size.y)
  }
